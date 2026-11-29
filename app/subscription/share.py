@@ -2,9 +2,9 @@ import base64
 import random
 import secrets
 from collections import defaultdict
+from datetime import date, timedelta
 from datetime import datetime as dt
-from datetime import timedelta
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from app import xray
 from app.utils.helpers import utcnow
@@ -44,53 +44,58 @@ STATUS_TEXTS = {
 }
 
 
-def generate_v2ray_links(proxies: dict, inbounds: dict, extra_data: dict, reverse: bool) -> list:
+def generate_v2ray_links(
+    proxies: dict[Any, Any], inbounds: dict[Any, Any], extra_data: dict[str, Any], reverse: bool
+) -> list[str]:
     format_variables = setup_format_variables(extra_data)
     conf = V2rayShareLink()
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return cast("list[str]", process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse))
 
 
 def generate_clash_subscription(
-    proxies: dict, inbounds: dict, extra_data: dict, reverse: bool, is_meta: bool = False
+    proxies: dict[Any, Any], inbounds: dict[Any, Any], extra_data: dict[str, Any], reverse: bool, is_meta: bool = False
 ) -> str:
+    conf: ClashConfiguration | ClashMetaConfiguration
     if is_meta is True:
         conf = ClashMetaConfiguration()
     else:
         conf = ClashConfiguration()
 
     format_variables = setup_format_variables(extra_data)
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return cast("str", process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse))
 
 
-def generate_singbox_subscription(proxies: dict, inbounds: dict, extra_data: dict, reverse: bool) -> str:
+def generate_singbox_subscription(
+    proxies: dict[Any, Any], inbounds: dict[Any, Any], extra_data: dict[str, Any], reverse: bool
+) -> str:
     conf = SingBoxConfiguration()
 
     format_variables = setup_format_variables(extra_data)
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return cast("str", process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse))
 
 
 def generate_outline_subscription(
-    proxies: dict,
-    inbounds: dict,
-    extra_data: dict,
+    proxies: dict[Any, Any],
+    inbounds: dict[Any, Any],
+    extra_data: dict[str, Any],
     reverse: bool,
 ) -> str:
     conf = OutlineConfiguration()
 
     format_variables = setup_format_variables(extra_data)
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return cast("str", process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse))
 
 
 def generate_v2ray_json_subscription(
-    proxies: dict,
-    inbounds: dict,
-    extra_data: dict,
+    proxies: dict[Any, Any],
+    inbounds: dict[Any, Any],
+    extra_data: dict[str, Any],
     reverse: bool,
 ) -> str:
     conf = V2rayJsonConfig()
 
     format_variables = setup_format_variables(extra_data)
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return cast("str", process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse))
 
 
 def generate_subscription(
@@ -99,13 +104,14 @@ def generate_subscription(
     as_base64: bool,
     reverse: bool,
 ) -> str:
-    kwargs = {
+    kwargs: dict[str, Any] = {
         "proxies": user.proxies,
         "inbounds": user.inbounds,
         "extra_data": user.__dict__,
         "reverse": reverse,
     }
 
+    config: str
     if config_format == "v2ray":
         config = "\n".join(generate_v2ray_links(**kwargs))
     elif config_format == "clash-meta":
@@ -150,7 +156,7 @@ def format_time_left(seconds_left: int) -> str:
     return " ".join(result)
 
 
-def setup_format_variables(extra_data: dict) -> dict:
+def setup_format_variables(extra_data: dict[str, Any]) -> defaultdict[str, Any]:
     from app.models.user import UserStatus
 
     user_status = extra_data.get("status")
@@ -163,10 +169,10 @@ def setup_format_variables(extra_data: dict) -> dict:
         if expire_timestamp is not None and expire_timestamp >= 0:
             seconds_left = expire_timestamp - int(utcnow().timestamp())
             expire_datetime = dt.fromtimestamp(expire_timestamp)
-            expire_date = expire_datetime.date()
+            expire_date: str | date = expire_datetime.date()
             if now_ts < expire_timestamp:
-                days_left = (expire_datetime - utcnow()).days + 1
-                time_left = format_time_left(seconds_left)
+                days_left: int | str = (expire_datetime - utcnow()).days + 1
+                time_left: str = format_time_left(seconds_left)
             else:
                 days_left = "0"
                 time_left = "0"
@@ -195,8 +201,8 @@ def setup_format_variables(extra_data: dict) -> dict:
         data_limit = "∞"
         data_left = "∞"
 
-    status_emoji = STATUS_EMOJIS.get(extra_data.get("status")) or ""
-    status_text = STATUS_TEXTS.get(extra_data.get("status")) or ""
+    status_emoji = STATUS_EMOJIS.get(extra_data.get("status") or "") or ""
+    status_text = STATUS_TEXTS.get(extra_data.get("status") or "") or ""
 
     format_variables = defaultdict(
         lambda: "<missing>",
@@ -204,7 +210,7 @@ def setup_format_variables(extra_data: dict) -> dict:
             "SERVER_IP": SERVER_IP,
             "SERVER_IPV6": SERVER_IPV6,
             "USERNAME": extra_data.get("username", "{USERNAME}"),
-            "DATA_USAGE": readable_size(extra_data.get("used_traffic")),
+            "DATA_USAGE": readable_size(extra_data.get("used_traffic") or 0),
             "DATA_LIMIT": data_limit,
             "DATA_LEFT": data_left,
             "DAYS_LEFT": days_left,
@@ -219,9 +225,9 @@ def setup_format_variables(extra_data: dict) -> dict:
 
 
 def process_inbounds_and_tags(
-    inbounds: dict,
-    proxies: dict,
-    format_variables: dict,
+    inbounds: dict[Any, Any],
+    proxies: dict[Any, Any],
+    format_variables: defaultdict[str, Any],
     conf: (
         V2rayShareLink
         | V2rayJsonConfig
@@ -230,16 +236,16 @@ def process_inbounds_and_tags(
         | ClashMetaConfiguration
         | OutlineConfiguration
     ),
-    reverse=False,
-) -> list | str:
+    reverse: bool = False,
+) -> list[str] | str:
     _inbounds = []
     for protocol, tags in inbounds.items():
         for tag in tags:
             _inbounds.append((protocol, [tag]))
     index_dict = {proxy: index for index, proxy in enumerate(xray.config.inbounds_by_tag.keys())}
-    inbounds = sorted(_inbounds, key=lambda x: index_dict.get(x[1][0], float("inf")))
+    sorted_inbounds = sorted(_inbounds, key=lambda x: index_dict.get(x[1][0], float("inf")))
 
-    for protocol, tags in inbounds:
+    for protocol, tags in sorted_inbounds:
         settings = proxies.get(protocol)
         if not settings:
             continue

@@ -3,9 +3,8 @@ import contextlib
 from app import discord, telegram
 from app.config import settings
 from app.db import Session, create_notification_reminder
-from app.db.models import UserStatus
 from app.models.admin import Admin
-from app.models.user import ReminderType, UserResponse
+from app.models.user import ReminderType, UserResponse, UserStatus
 from app.utils.helpers import utcfromtimestamp
 from app.utils.notification import (
     Notification,
@@ -26,7 +25,7 @@ from app.utils.notification import (
 
 
 def status_change(
-    username: str, status: UserStatus, user: UserResponse, user_admin: Admin = None, by: Admin = None
+    username: str, status: UserStatus, user: UserResponse, user_admin: Admin | None = None, by: Admin | None = None
 ) -> None:
     if settings.notify_status_change:
         with contextlib.suppress(Exception):
@@ -43,7 +42,7 @@ def status_change(
             discord.report_status_change(username, status, user_admin)
 
 
-def user_created(user: UserResponse, user_id: int, by: Admin, user_admin: Admin = None) -> None:
+def user_created(user: UserResponse, user_id: int, by: Admin, user_admin: Admin | None = None) -> None:
     if settings.notify_user_created:
         with contextlib.suppress(Exception):
             telegram.report_new_user(
@@ -71,7 +70,7 @@ def user_created(user: UserResponse, user_id: int, by: Admin, user_admin: Admin 
             )
 
 
-def user_updated(user: UserResponse, by: Admin, user_admin: Admin = None) -> None:
+def user_updated(user: UserResponse, by: Admin, user_admin: Admin | None = None) -> None:
     if settings.notify_user_updated:
         with contextlib.suppress(Exception):
             telegram.report_user_modification(
@@ -98,7 +97,7 @@ def user_updated(user: UserResponse, by: Admin, user_admin: Admin = None) -> Non
             )
 
 
-def user_deleted(username: str, by: Admin, user_admin: Admin = None) -> None:
+def user_deleted(username: str, by: Admin, user_admin: Admin | None = None) -> None:
     if settings.notify_user_deleted:
         with contextlib.suppress(Exception):
             telegram.report_user_deletion(username=username, by=by.username, admin=user_admin)
@@ -107,7 +106,7 @@ def user_deleted(username: str, by: Admin, user_admin: Admin = None) -> None:
             discord.report_user_deletion(username=username, by=by.username, admin=user_admin)
 
 
-def user_data_usage_reset(user: UserResponse, by: Admin, user_admin: Admin = None) -> None:
+def user_data_usage_reset(user: UserResponse, by: Admin, user_admin: Admin | None = None) -> None:
     if settings.notify_user_data_used_reset:
         with contextlib.suppress(Exception):
             telegram.report_user_usage_reset(username=user.username, by=by.username, admin=user_admin)
@@ -116,7 +115,7 @@ def user_data_usage_reset(user: UserResponse, by: Admin, user_admin: Admin = Non
             discord.report_user_usage_reset(username=user.username, by=by.username, admin=user_admin)
 
 
-def user_data_reset_by_next(user: UserResponse, user_admin: Admin = None) -> None:
+def user_data_reset_by_next(user: UserResponse, user_admin: Admin | None = None) -> None:
     if settings.notify_user_data_used_reset:
         with contextlib.suppress(Exception):
             telegram.report_user_data_reset_by_next(user=user, admin=user_admin)
@@ -125,7 +124,7 @@ def user_data_reset_by_next(user: UserResponse, user_admin: Admin = None) -> Non
             discord.report_user_data_reset_by_next(user=user, admin=user_admin)
 
 
-def user_subscription_revoked(user: UserResponse, by: Admin, user_admin: Admin = None) -> None:
+def user_subscription_revoked(user: UserResponse, by: Admin, user_admin: Admin | None = None) -> None:
     if settings.notify_user_sub_revoked:
         with contextlib.suppress(Exception):
             telegram.report_user_subscription_revoked(username=user.username, by=by.username, admin=user_admin)
@@ -157,7 +156,9 @@ def data_usage_percent_reached(
         )
 
 
-def expire_days_reached(db: Session, days: int, user: UserResponse, user_id: int, expire: int, threshold=None) -> None:
+def expire_days_reached(
+    db: Session, days: int, user: UserResponse, user_id: int, expire: int, threshold: int | None = None
+) -> None:
     notify(ReachedDaysLeft(username=user.username, user=user, days_left=days))
     if settings.notify_if_days_left_reached:
         create_notification_reminder(

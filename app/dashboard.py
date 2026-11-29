@@ -14,7 +14,7 @@ statics_dir = build_dir / "statics"
 
 
 @on_startup
-def mount_dashboard():
+def mount_dashboard() -> None:
     if not build_dir.is_dir():
         if not settings.debug:
             logger.warning(

@@ -3,11 +3,7 @@ import grpc
 
 class XRayBase:
     def __init__(
-            self,
-            address: str,
-            port: int,
-            ssl_cert: str | None = None,
-            ssl_target_name: str | None = None
+        self, address: str, port: int, ssl_cert: bytes | None = None, ssl_target_name: str | None = None
     ) -> None:
         self.address = address
         self.port = port

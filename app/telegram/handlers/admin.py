@@ -7,6 +7,7 @@ import random
 import re
 import string
 from datetime import datetime
+from typing import TYPE_CHECKING, Any, cast
 
 import qrcode
 import sqlalchemy
@@ -18,7 +19,7 @@ from telebot.util import extract_arguments, user_link
 from app import xray
 from app.config import settings
 from app.db import GetDB, crud
-from app.models.proxy import ProxyTypes
+from app.models.proxy import ProxySettings, ProxyTypes
 from app.models.user import (
     UserCreate,
     UserModify,
@@ -40,10 +41,13 @@ from app.telegram.utils.shared import (
 from app.utils.store import MemoryStorage
 from app.utils.system import cpu_usage, memory_usage, readable_size, realtime_bandwidth
 
+if TYPE_CHECKING:
+    from app.db.models import UserTemplate as DBUserTemplate
+
 mem_store = MemoryStorage()
 
 
-def get_system_info():
+def get_system_info() -> str:
     mem = memory_usage()
     cpu = cpu_usage()
     with GetDB() as db:
@@ -73,7 +77,7 @@ def get_system_info():
 """
 
 
-def schedule_delete_message(chat_id, *message_ids: int) -> None:
+def schedule_delete_message(chat_id: int, *message_ids: int) -> None:
     messages: list[int] = mem_store.get(f"{chat_id}:messages_to_delete", [])
     for mid in message_ids:
         messages.append(mid)
@@ -89,7 +93,7 @@ def cleanup_messages(chat_id: int) -> None:
 
 
 @bot.message_handler(commands=["start", "help"], is_admin=True)
-def help_command(message: types.Message):
+def help_command(message: types.Message) -> Any:
     cleanup_messages(message.chat.id)
     bot.clear_step_handler_by_chat_id(message.chat.id)
     return bot.reply_to(
@@ -106,7 +110,7 @@ Also, You can get and modify users by /user command.
 
 
 @bot.callback_query_handler(cb_query_equals("system"), is_admin=True)
-def system_command(call: types.CallbackQuery):
+def system_command(call: types.CallbackQuery) -> Any:
     return bot.edit_message_text(
         get_system_info(),
         call.message.chat.id,
@@ -117,7 +121,7 @@ def system_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("restart"), is_admin=True)
-def restart_command(call: types.CallbackQuery):
+def restart_command(call: types.CallbackQuery) -> Any:
     bot.edit_message_text(
         "⚠️ Are you sure? This will restart Xray core.",
         call.message.chat.id,
@@ -127,7 +131,7 @@ def restart_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("delete:"), is_admin=True)
-def delete_user_command(call: types.CallbackQuery):
+def delete_user_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     bot.edit_message_text(
         f"⚠️ Are you sure? This will delete user `{username}`.",
@@ -139,7 +143,7 @@ def delete_user_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("suspend:"), is_admin=True)
-def suspend_user_command(call: types.CallbackQuery):
+def suspend_user_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     bot.edit_message_text(
         f"⚠️ Are you sure? This will suspend user `{username}`.",
@@ -151,7 +155,7 @@ def suspend_user_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("activate:"), is_admin=True)
-def activate_user_command(call: types.CallbackQuery):
+def activate_user_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     bot.edit_message_text(
         f"⚠️ Are you sure? This will activate user `{username}`.",
@@ -163,7 +167,7 @@ def activate_user_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("reset_usage:"), is_admin=True)
-def reset_usage_user_command(call: types.CallbackQuery):
+def reset_usage_user_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     bot.edit_message_text(
         f"⚠️ Are you sure? This will Reset Usage of user `{username}`.",
@@ -175,7 +179,7 @@ def reset_usage_user_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("edit_all"), is_admin=True)
-def edit_all_command(call: types.CallbackQuery):
+def edit_all_command(call: types.CallbackQuery) -> Any:
     with GetDB() as db:
         total_users = crud.get_users_count(db)
         active_users = crud.get_users_count(db, UserStatus.active)
@@ -200,7 +204,7 @@ def edit_all_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("delete_expired"), is_admin=True)
-def delete_expired_command(call: types.CallbackQuery):
+def delete_expired_command(call: types.CallbackQuery) -> Any:
     bot.edit_message_text(
         "⚠️ Are you sure? This will *DELETE All Expired Users*‼️",
         call.message.chat.id,
@@ -211,7 +215,7 @@ def delete_expired_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("delete_limited"), is_admin=True)
-def delete_limited_command(call: types.CallbackQuery):
+def delete_limited_command(call: types.CallbackQuery) -> Any:
     bot.edit_message_text(
         "⚠️ Are you sure? This will *DELETE All Limited Users*‼️",
         call.message.chat.id,
@@ -222,7 +226,7 @@ def delete_limited_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("add_data"), is_admin=True)
-def add_data_command(call: types.CallbackQuery):
+def add_data_command(call: types.CallbackQuery) -> Any:
     msg = bot.edit_message_text(
         "🔋 Enter Data Limit to increase or decrease (GB):",
         call.message.chat.id,
@@ -234,7 +238,7 @@ def add_data_command(call: types.CallbackQuery):
     return bot.register_next_step_handler(call.message, add_data_step)
 
 
-def add_data_step(message):
+def add_data_step(message: Any) -> Any:
     try:
         data_limit = float(message.text)
         if not data_limit:
@@ -256,7 +260,7 @@ def add_data_step(message):
 
 
 @bot.callback_query_handler(cb_query_equals("add_time"), is_admin=True)
-def add_time_command(call: types.CallbackQuery):
+def add_time_command(call: types.CallbackQuery) -> Any:
     msg = bot.edit_message_text(
         "📅 Enter Days to increase or decrease expiry:",
         call.message.chat.id,
@@ -268,7 +272,7 @@ def add_time_command(call: types.CallbackQuery):
     return bot.register_next_step_handler(call.message, add_time_step)
 
 
-def add_time_step(message):
+def add_time_step(message: Any) -> Any:
     try:
         days = int(message.text)
         if not days:
@@ -289,7 +293,7 @@ def add_time_step(message):
 
 
 @bot.callback_query_handler(cb_query_startswith("inbound"), is_admin=True)
-def inbound_command(call: types.CallbackQuery):
+def inbound_command(call: types.CallbackQuery) -> Any:
     bot.edit_message_text(
         f"Select inbound to *{call.data[8:].title()}* from all users",
         call.message.chat.id,
@@ -300,7 +304,7 @@ def inbound_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("confirm_inbound"), is_admin=True)
-def delete_expired_confirm_command(call: types.CallbackQuery):
+def delete_expired_confirm_command(call: types.CallbackQuery) -> Any:
     bot.edit_message_text(
         f"⚠️ Are you sure? This will *{call.data[16:].replace(':', ' ')} for All Users*‼️",
         call.message.chat.id,
@@ -311,7 +315,7 @@ def delete_expired_confirm_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("edit:"), is_admin=True)
-def edit_command(call: types.CallbackQuery):
+def edit_command(call: types.CallbackQuery) -> Any:
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
     username = call.data.split(":")[1]
     with GetDB() as db:
@@ -326,7 +330,7 @@ def edit_command(call: types.CallbackQuery):
     if db_user.status == UserStatus.on_hold:
         mem_store.set(f"{call.message.chat.id}:expire_date", db_user.on_hold_expire_duration)
         mem_store.set(f"{call.message.chat.id}:expire_on_hold_timeout", db_user.on_hold_timeout)
-        expire_date = db_user.on_hold_expire_duration
+        expire_date: datetime | int | None = db_user.on_hold_expire_duration
     else:
         mem_store.set(
             f"{call.message.chat.id}:expire_date", datetime.fromtimestamp(db_user.expire) if db_user.expire else None
@@ -354,12 +358,12 @@ def edit_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_equals("help_edit"), is_admin=True)
-def help_edit_command(call: types.CallbackQuery):
+def help_edit_command(call: types.CallbackQuery) -> Any:
     bot.answer_callback_query(call.id, text="Press the (✏️ Edit) button to edit", show_alert=True)
 
 
 @bot.callback_query_handler(cb_query_equals("cancel"), is_admin=True)
-def cancel_command(call: types.CallbackQuery):
+def cancel_command(call: types.CallbackQuery) -> Any:
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
     return bot.edit_message_text(
         get_system_info(),
@@ -371,7 +375,7 @@ def cancel_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("edit_user:"), is_admin=True)
-def edit_user_command(call: types.CallbackQuery):
+def edit_user_command(call: types.CallbackQuery) -> Any:
     _, username, action = call.data.split(":")
     schedule_delete_message(call.message.chat.id, call.message.id)
     cleanup_messages(call.message.chat.id)
@@ -426,7 +430,7 @@ or date as (YYYY-MM-DD)
         schedule_delete_message(call.message.chat.id, msg.message_id)
 
 
-def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str):
+def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str) -> Any:
     try:
         now = datetime.now()
         today = datetime(year=now.year, month=now.month, day=now.day, hour=23, minute=59, second=59)
@@ -472,7 +476,7 @@ def edit_user_expire_on_hold_timeout_step(message: types.Message, username: str)
     cleanup_messages(message.chat.id)
 
 
-def edit_user_data_limit_step(message: types.Message, username: str):
+def edit_user_data_limit_step(message: types.Message, username: str) -> Any:
     try:
         if float(message.text) < 0:
             wait_msg = bot.send_message(message.chat.id, "❌ Data limit must be greater or equal to 0.")
@@ -502,13 +506,13 @@ def edit_user_data_limit_step(message: types.Message, username: str):
     cleanup_messages(message.chat.id)
 
 
-def edit_user_expire_step(message: types.Message, username: str):
+def edit_user_expire_step(message: types.Message, username: str) -> Any:
     last_expiry = mem_store.get(f"{message.chat.id}:expire_date")
     try:
         now = datetime.now()
         today = datetime(year=now.year, month=now.month, day=now.day, hour=23, minute=59, second=59)
         if re.match(r"^[0-9]{1,3}([MmDd])$", message.text):
-            expire_date = today
+            expire_date: datetime | int | None = today
             number_pattern = r"^[0-9]{1,3}"
             number = int(re.findall(number_pattern, message.text)[0])
             symbol_pattern = r"[MmDd]$"
@@ -558,7 +562,7 @@ def edit_user_expire_step(message: types.Message, username: str):
 
 
 @bot.callback_query_handler(cb_query_startswith("users:"), is_admin=True)
-def users_command(call: types.CallbackQuery):
+def users_command(call: types.CallbackQuery) -> Any:
     page = int(call.data.split(":")[1]) if len(call.data.split(":")) > 1 else 1
     with GetDB() as db:
         total_pages = math.ceil(crud.get_users_count(db) / 10)
@@ -580,7 +584,7 @@ def users_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("edit_note:"), is_admin=True)
-def edit_note_command(call: types.CallbackQuery):
+def edit_note_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     with GetDB() as db:
         db_user = crud.get_user(db, username)
@@ -599,7 +603,7 @@ def edit_note_command(call: types.CallbackQuery):
     bot.register_next_step_handler(msg, edit_note_step)
 
 
-def edit_note_step(message: types.Message):
+def edit_note_step(message: types.Message) -> Any:
     note = message.text or ""
     if len(note) > 500:
         wait_msg = bot.send_message(message.chat.id, "❌ Note can not be more than 500 characters.")
@@ -612,6 +616,7 @@ def edit_note_step(message: types.Message):
             cleanup_messages(message.chat.id)
             bot.reply_to(message, "❌ Something went wrong!\n restart bot /start")
         db_user = crud.get_user(db, username)
+        assert db_user  # set alongside :username in edit_note_command
         last_note = db_user.note
         modify = UserModify(note=note)
         db_user = crud.update_user(db, db_user, modify)
@@ -636,7 +641,7 @@ def edit_note_step(message: types.Message):
 
 
 @bot.callback_query_handler(cb_query_startswith("user:"), is_admin=True)
-def user_command(call: types.CallbackQuery):
+def user_command(call: types.CallbackQuery) -> Any:
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
     username = call.data.split(":")[1]
     page = int(call.data.split(":")[2]) if len(call.data.split(":")) > 2 else 1
@@ -655,7 +660,7 @@ def user_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("revoke_sub:"), is_admin=True)
-def revoke_sub_command(call: types.CallbackQuery):
+def revoke_sub_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     bot.edit_message_text(
         f"⚠️ Are you sure? This will *Revoke Subscription* link for `{username}`‼️",
@@ -667,7 +672,7 @@ def revoke_sub_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("links:"), is_admin=True)
-def links_command(call: types.CallbackQuery):
+def links_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
 
     with GetDB() as db:
@@ -694,7 +699,7 @@ def links_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("genqr:"), is_admin=True)
-def genqr_command(call: types.CallbackQuery):
+def genqr_command(call: types.CallbackQuery) -> Any:
     qr_select = call.data.split(":")[1]
     username = call.data.split(":")[2]
 
@@ -765,12 +770,12 @@ def genqr_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("template_charge:"), is_admin=True)
-def template_charge_command(call: types.CallbackQuery):
+def template_charge_command(call: types.CallbackQuery) -> Any:
     _, template_id, username = call.data.split(":")
     now = datetime.now()
     today = datetime(year=now.year, month=now.month, day=now.day, hour=23, minute=59, second=59)
     with GetDB() as db:
-        template = crud.get_user_template(db, template_id)
+        template: DBUserTemplate | UserTemplateResponse | None = crud.get_user_template(db, template_id)
         if not template:
             return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
         template = UserTemplateResponse.model_validate(template)
@@ -781,10 +786,13 @@ def template_charge_command(call: types.CallbackQuery):
         user = UserResponse.model_validate(db_user)
         if (user.data_limit and not user.expire) or (not user.data_limit and user.expire):
             expire = datetime.fromtimestamp(db_user.expire) if db_user.expire else today
-            expire += relativedelta(seconds=template.expire_duration)
-            db_user.expire = expire.timestamp()
-            db_user.data_limit = (
-                (user.data_limit - user.used_traffic + template.data_limit) if user.data_limit else template.data_limit
+            expire += relativedelta(seconds=cast(int, template.expire_duration))
+            db_user.expire = cast(int, expire.timestamp())
+            db_user.data_limit = cast(
+                int,
+                (user.data_limit - user.used_traffic + cast(int, template.data_limit))
+                if user.data_limit
+                else template.data_limit,
             )
             db_user.status = UserStatus.active
             bot.edit_message_text(
@@ -799,8 +807,8 @@ def template_charge_command(call: types.CallbackQuery):
             )
         elif (
             (not user.data_limit and not user.expire)
-            or (user.used_traffic > user.data_limit)
-            or (now > datetime.fromtimestamp(user.expire))
+            or (user.data_limit is not None and user.used_traffic > user.data_limit)
+            or (user.expire is not None and now > datetime.fromtimestamp(user.expire))
         ):
             crud.reset_user_data_usage(db, db_user)
             expire_date = None
@@ -843,10 +851,13 @@ def template_charge_command(call: types.CallbackQuery):
                     bot.send_message(settings.telegram_logger_channel_id, text, "HTML")
         else:
             expire = datetime.fromtimestamp(db_user.expire) if db_user.expire else today
-            expire += relativedelta(seconds=template.expire_duration)
-            db_user.expire = expire.timestamp()
-            db_user.data_limit = (
-                (user.data_limit - user.used_traffic + template.data_limit) if user.data_limit else template.data_limit
+            expire += relativedelta(seconds=cast(int, template.expire_duration))
+            db_user.expire = cast(int, expire.timestamp())
+            db_user.data_limit = cast(
+                int,
+                (user.data_limit - user.used_traffic + cast(int, template.data_limit))
+                if user.data_limit
+                else template.data_limit,
             )
             db_user.status = UserStatus.active
             bot.edit_message_text(
@@ -862,7 +873,7 @@ def template_charge_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("charge:"), is_admin=True)
-def charge_command(call: types.CallbackQuery):
+def charge_command(call: types.CallbackQuery) -> Any:
     username = call.data.split(":")[1]
     with GetDB() as db:
         templates = crud.get_user_templates(db)
@@ -887,7 +898,7 @@ def charge_command(call: types.CallbackQuery):
 
 @bot.callback_query_handler(cb_query_equals("template_add_user"), is_admin=True)
 @bot.callback_query_handler(cb_query_equals("template_add_bulk_user"), is_admin=True)
-def add_user_from_template_command(call: types.CallbackQuery):
+def add_user_from_template_command(call: types.CallbackQuery) -> Any:
     with GetDB() as db:
         templates = crud.get_user_templates(db)
         if not templates:
@@ -910,10 +921,10 @@ def add_user_from_template_command(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("template_add_user:"), is_admin=True)
-def add_user_from_template(call: types.CallbackQuery):
+def add_user_from_template(call: types.CallbackQuery) -> Any:
     template_id = int(call.data.split(":")[1])
     with GetDB() as db:
-        template = crud.get_user_template(db, template_id)
+        template: DBUserTemplate | UserTemplateResponse | None = crud.get_user_template(db, template_id)
         if not template:
             return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
         template = UserTemplateResponse.model_validate(template)
@@ -938,7 +949,7 @@ def add_user_from_template(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("random"), is_admin=True)
-def random_username(call: types.CallbackQuery):
+def random_username(call: types.CallbackQuery) -> Any:
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
     template_id = int(call.data.split(":")[1] or 0)
     mem_store.delete(f"{call.message.chat.id}:template_id")
@@ -968,7 +979,8 @@ def random_username(call: types.CallbackQuery):
         return bot.register_next_step_handler(call.message, add_user_data_limit_step, username=username)
 
     with GetDB() as db:
-        template = crud.get_user_template(db, template_id)
+        template: DBUserTemplate | UserTemplateResponse | None = crud.get_user_template(db, template_id)
+        assert template  # template was just selected by the admin
         if template.username_prefix:
             username = template.username_prefix + username
         if template.username_suffix:
@@ -1022,7 +1034,7 @@ def random_username(call: types.CallbackQuery):
             )
 
 
-def add_user_from_template_username_step(message: types.Message):
+def add_user_from_template_username_step(message: types.Message) -> Any:
     template_id = mem_store.get(f"{message.chat.id}:template_id")
     if template_id is None:
         return bot.send_message(message.chat.id, "An error occurred in the process! try again.")
@@ -1035,7 +1047,8 @@ def add_user_from_template_username_step(message: types.Message):
     with GetDB() as db:
         username = message.text
 
-        template = crud.get_user_template(db, template_id)
+        template: DBUserTemplate | UserTemplateResponse | None = crud.get_user_template(db, template_id)
+        assert template  # template was just selected by the admin
         if template.username_prefix:
             username = template.username_prefix + username
         if template.username_suffix:
@@ -1125,7 +1138,7 @@ def add_user_from_template_username_step(message: types.Message):
 
 @bot.callback_query_handler(cb_query_equals("add_bulk_user"), is_admin=True)
 @bot.callback_query_handler(cb_query_equals("add_user"), is_admin=True)
-def add_user_command(call: types.CallbackQuery):
+def add_user_command(call: types.CallbackQuery) -> Any:
     with contextlib.suppress(ApiTelegramException):
         bot.delete_message(call.message.chat.id, call.message.message_id)
 
@@ -1146,7 +1159,7 @@ def add_user_command(call: types.CallbackQuery):
     bot.register_next_step_handler(username_msg, add_user_username_step)
 
 
-def add_user_username_step(message: types.Message):
+def add_user_username_step(message: types.Message) -> Any:
     username = message.text
     if not username:
         wait_msg = bot.send_message(message.chat.id, "❌ Username can not be empty.")
@@ -1184,7 +1197,7 @@ def add_user_username_step(message: types.Message):
     bot.register_next_step_handler(msg, add_user_data_limit_step, username=username)
 
 
-def add_user_bulk_number_step(message: types.Message, username: str):
+def add_user_bulk_number_step(message: types.Message, username: str) -> Any:
     try:
         if int(message.text) < 1:
             wait_msg = bot.send_message(message.chat.id, "❌ Bulk number must be greater or equal to 1.")
@@ -1240,7 +1253,7 @@ def add_user_bulk_number_step(message: types.Message, username: str):
     bot.register_next_step_handler(msg, add_user_data_limit_step, username=username)
 
 
-def add_user_data_limit_step(message: types.Message, username: str):
+def add_user_data_limit_step(message: types.Message, username: str) -> Any:
     try:
         if float(message.text) < 0:
             wait_msg = bot.send_message(message.chat.id, "❌ Data limit must be greater or equal to 0.")
@@ -1270,7 +1283,7 @@ def add_user_data_limit_step(message: types.Message, username: str):
 
 
 @bot.callback_query_handler(cb_query_startswith("status:"), is_admin=True)
-def add_user_status_step(call: types.CallbackQuery):
+def add_user_status_step(call: types.CallbackQuery) -> Any:
     user_status = call.data.split(":")[1]
     username = mem_store.get(f"{call.message.chat.id}:username")
     data_limit = mem_store.get(f"{call.message.chat.id}:data_limit")
@@ -1317,7 +1330,7 @@ def add_user_status_step(call: types.CallbackQuery):
     )
 
 
-def add_user_expire_step(message: types.Message, username: str, data_limit: int, user_status: str):
+def add_user_expire_step(message: types.Message, username: str, data_limit: int, user_status: str) -> Any:
     try:
         now = datetime.now()
         today = datetime(year=now.year, month=now.month, day=now.day, hour=23, minute=59, second=59)
@@ -1330,7 +1343,7 @@ def add_user_expire_step(message: types.Message, username: str, data_limit: int,
 
             if user_status == "onhold":
                 if symbol == "M":
-                    expire_date = number * 30
+                    expire_date: datetime | int | None = number * 30
                 else:
                     expire_date = number
             else:  # active
@@ -1390,7 +1403,7 @@ def add_user_expire_step(message: types.Message, username: str, data_limit: int,
     )
 
 
-def add_on_hold_timeout(message: types.Message):
+def add_on_hold_timeout(message: types.Message) -> Any:
     try:
         now = datetime.now()
         today = datetime(year=now.year, month=now.month, day=now.day, hour=23, minute=59, second=59)
@@ -1441,7 +1454,7 @@ def add_on_hold_timeout(message: types.Message):
 
 
 @bot.callback_query_handler(cb_query_startswith("select_inbound:"), is_admin=True)
-def select_inbounds(call: types.CallbackQuery):
+def select_inbounds(call: types.CallbackQuery) -> Any:
     if not (username := mem_store.get(f"{call.message.chat.id}:username")):
         return bot.answer_callback_query(call.id, "❌ No user selected.", show_alert=True)
     protocols: dict[str, list[str]] = mem_store.get(f"{call.message.chat.id}:protocols", {})
@@ -1481,7 +1494,7 @@ def select_inbounds(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("select_protocol:"), is_admin=True)
-def select_protocols(call: types.CallbackQuery):
+def select_protocols(call: types.CallbackQuery) -> Any:
     if not (username := mem_store.get(f"{call.message.chat.id}:username")):
         return bot.answer_callback_query(call.id, "❌ No user selected.", show_alert=True)
     protocols: dict[str, list[str]] = mem_store.get(f"{call.message.chat.id}:protocols", {})
@@ -1514,7 +1527,7 @@ def select_protocols(call: types.CallbackQuery):
 
 
 @bot.callback_query_handler(cb_query_startswith("confirm:"), is_admin=True)
-def confirm_user_command(call: types.CallbackQuery):
+def confirm_user_command(call: types.CallbackQuery) -> Any:
     data = call.data.split(":")[1]
     chat_id = call.from_user.id
     full_name = call.from_user.full_name
@@ -1524,6 +1537,8 @@ def confirm_user_command(call: types.CallbackQuery):
         username = call.data.split(":")[2]
         with GetDB() as db:
             db_user = crud.get_user(db, username)
+            if not db_user:
+                return bot.answer_callback_query(call.id, "❌ User not found.", show_alert=True)
             crud.remove_user(db, db_user)
             xray.operations.remove_user(db_user)
 
@@ -1546,6 +1561,8 @@ def confirm_user_command(call: types.CallbackQuery):
         username = call.data.split(":")[2]
         with GetDB() as db:
             db_user = crud.get_user(db, username)
+            if not db_user:
+                return bot.answer_callback_query(call.id, "❌ User not found.", show_alert=True)
             crud.update_user(db, db_user, UserModify(status=UserStatusModify.disabled))
             xray.operations.remove_user(db_user)
             bot.edit_message_text(
@@ -1568,6 +1585,8 @@ def confirm_user_command(call: types.CallbackQuery):
         username = call.data.split(":")[2]
         with GetDB() as db:
             db_user = crud.get_user(db, username)
+            if not db_user:
+                return bot.answer_callback_query(call.id, "❌ User not found.", show_alert=True)
             crud.update_user(db, db_user, UserModify(status=UserStatusModify.active))
             xray.operations.add_user(db_user)
             bot.edit_message_text(
@@ -1590,6 +1609,8 @@ def confirm_user_command(call: types.CallbackQuery):
         username = call.data.split(":")[2]
         with GetDB() as db:
             db_user = crud.get_user(db, username)
+            if not db_user:
+                return bot.answer_callback_query(call.id, "❌ User not found.", show_alert=True)
             crud.reset_user_data_usage(db, db_user)
             if db_user.status in [UserStatus.active, UserStatus.on_hold]:
                 xray.operations.add_user(db_user)
@@ -1624,7 +1645,7 @@ def confirm_user_command(call: types.CallbackQuery):
     elif data in ["charge_add", "charge_reset"]:
         _, _, username, template_id = call.data.split(":")
         with GetDB() as db:
-            template = crud.get_user_template(db, template_id)
+            template: DBUserTemplate | UserTemplateResponse | None = crud.get_user_template(db, template_id)
             if not template:
                 return bot.answer_callback_query(call.id, "Template not found!", show_alert=True)
             template = UserTemplateResponse.model_validate(template)
@@ -1634,7 +1655,7 @@ def confirm_user_command(call: types.CallbackQuery):
                 return bot.answer_callback_query(call.id, "User not found!", show_alert=True)
             user = UserResponse.model_validate(db_user)
 
-            inbounds = template.inbounds
+            inbounds: dict[Any, list[str]] = template.inbounds
             proxies = {p.type.value: p.settings for p in db_user.proxies}
 
             for protocol in xray.config.inbounds_by_protocol:
@@ -1662,7 +1683,7 @@ def confirm_user_command(call: types.CallbackQuery):
                 modify = UserModify(
                     status=UserStatus.active,
                     expire=int(expire_date.timestamp()) if expire_date else 0,
-                    data_limit=(user.data_limit or 0) - user.used_traffic + template.data_limit,
+                    data_limit=(user.data_limit or 0) - user.used_traffic + cast(int, template.data_limit),
                 )
             db_user = crud.update_user(db, db_user, modify)
             xray.operations.add_user(db_user)
@@ -1707,9 +1728,7 @@ def confirm_user_command(call: types.CallbackQuery):
         if not mem_store.get(f"{call.message.chat.id}:protocols"):
             return bot.answer_callback_query(call.id, "❌ No inbounds selected.", show_alert=True)
 
-        inbounds: dict[str, list[str]] = {
-            k: v for k, v in mem_store.get(f"{call.message.chat.id}:protocols").items() if v
-        }
+        inbounds = {k: v for k, v in mem_store.get(f"{call.message.chat.id}:protocols").items() if v}
 
         with GetDB() as db:
             db_user = crud.get_user(db, username)
@@ -1737,14 +1756,14 @@ def confirm_user_command(call: types.CallbackQuery):
                     on_hold_expire_duration=expire_date,
                     on_hold_timeout=mem_store.get(f"{call.message.chat.id}:expire_on_hold_timeout"),
                     data_limit=data_limit,
-                    proxies=proxies,
+                    proxies=cast("dict[ProxyTypes, ProxySettings]", proxies),
                     inbounds=inbounds,
                 )
             else:
                 modify = UserModify(
                     expire=int(expire_date.timestamp()) if expire_date else 0,
                     data_limit=data_limit,
-                    proxies=proxies,
+                    proxies=cast("dict[ProxyTypes, ProxySettings]", proxies),
                     inbounds=inbounds,
                 )
             last_user = UserResponse.model_validate(db_user)
@@ -1806,10 +1825,8 @@ def confirm_user_command(call: types.CallbackQuery):
         if not mem_store.get(f"{call.message.chat.id}:protocols"):
             return bot.answer_callback_query(call.id, "❌ No inbounds selected.", show_alert=True)
 
-        inbounds: dict[str, list[str]] = {
-            k: v for k, v in mem_store.get(f"{call.message.chat.id}:protocols").items() if v
-        }
-        original_proxies = {
+        inbounds = {k: v for k, v in mem_store.get(f"{call.message.chat.id}:protocols").items() if v}
+        original_proxies: dict[str, dict[str, Any]] = {
             p: (
                 {"flow": settings.telegram_default_vless_flow}
                 if settings.telegram_default_vless_flow and p == ProxyTypes.VLESS
@@ -1825,7 +1842,7 @@ def confirm_user_command(call: types.CallbackQuery):
 
         for i in range(number):
             proxies = copy.deepcopy(original_proxies)
-            username: str = mem_store.get(f"{call.message.chat.id}:username")
+            username = mem_store.get(f"{call.message.chat.id}:username")
             if mem_store.get(f"{call.message.chat.id}:is_bulk", False):
                 if n := get_number_at_end(username):
                     username = username.replace(n, str(int(n) + i))
@@ -1844,7 +1861,7 @@ def confirm_user_command(call: types.CallbackQuery):
                     data_limit=mem_store.get(f"{call.message.chat.id}:data_limit")
                     if mem_store.get(f"{call.message.chat.id}:data_limit")
                     else None,
-                    proxies=proxies,
+                    proxies=cast("dict[ProxyTypes, ProxySettings]", proxies),
                     inbounds=inbounds,
                 )
             else:
@@ -1857,7 +1874,7 @@ def confirm_user_command(call: types.CallbackQuery):
                     data_limit=mem_store.get(f"{call.message.chat.id}:data_limit")
                     if mem_store.get(f"{call.message.chat.id}:data_limit")
                     else None,
-                    proxies=proxies,
+                    proxies=cast("dict[ProxyTypes, ProxySettings]", proxies),
                     inbounds=inbounds,
                 )
             for proxy_type in new_user.proxies:
@@ -1868,7 +1885,7 @@ def confirm_user_command(call: types.CallbackQuery):
             try:
                 with GetDB() as db:
                     db_user = crud.create_user(db, new_user)
-                    proxies = db_user.proxies
+                    db_proxies = db_user.proxies
                     user = UserResponse.model_validate(db_user)
                     xray.operations.add_user(db_user)
                     if mem_store.get(f"{call.message.chat.id}:is_bulk", False):
@@ -1905,7 +1922,7 @@ def confirm_user_command(call: types.CallbackQuery):
 """
                 if user_status == "onhold":
                     text += f"""\
-<b>On Hold Expire Duration :</b> <code>{new_user.on_hold_expire_duration // (24 * 60 * 60)} days</code>
+<b>On Hold Expire Duration :</b> <code>{cast(int, new_user.on_hold_expire_duration) // (24 * 60 * 60)} days</code>
 <b>On Hold Timeout :</b> <code>{
                         new_user.on_hold_timeout.strftime("%H:%M:%S %Y-%m-%d") if new_user.on_hold_timeout else "-"
                     }</code>"""
@@ -1913,7 +1930,7 @@ def confirm_user_command(call: types.CallbackQuery):
                     text += f"""<b>Expire Date :</b> \
 <code>{datetime.fromtimestamp(user.expire).strftime("%H:%M:%S %Y-%m-%d") if user.expire else "Never"}</code>\n"""
                 text += f"""
-<b>Proxies :</b> <code>{"" if not proxies else ", ".join([proxy.type for proxy in proxies])}</code>
+<b>Proxies :</b> <code>{"" if not db_proxies else ", ".join([proxy.type for proxy in db_proxies])}</code>
 ➖➖➖➖➖➖➖➖➖
 <b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
                 with contextlib.suppress(ApiTelegramException):
@@ -1931,17 +1948,17 @@ def confirm_user_command(call: types.CallbackQuery):
             with open(file_name, "w") as f:
                 f.write("USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n")
                 deleted = 0
-                for user in depleted_users:
+                for dbuser in depleted_users:
                     try:
-                        crud.remove_user(db, user)
-                        xray.operations.remove_user(user)
+                        crud.remove_user(db, dbuser)
+                        xray.operations.remove_user(dbuser)
                         deleted += 1
                         f.write(
-                            f"{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else 'never'}\
-\t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else 'Unlimited'}\
-\t{user.status}\n"
+                            f"{dbuser.username}\
+\t{datetime.fromtimestamp(dbuser.expire) if dbuser.expire else 'never'}\
+\t{readable_size(dbuser.used_traffic) if dbuser.used_traffic else 0}\
+/{readable_size(dbuser.data_limit) if dbuser.data_limit else 'Unlimited'}\
+\t{dbuser.status}\n"
                         )
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
@@ -1958,7 +1975,7 @@ def confirm_user_command(call: types.CallbackQuery):
 ➖➖➖➖➖➖➖➖➖
 <b>Count:</b> <code>{deleted}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>By :</b> <a href="tg://dbuser?id={chat_id}">{full_name}</a>"""
                 try:
                     with open(file_name, "rb") as document:
                         bot.send_document(
@@ -1979,17 +1996,19 @@ def confirm_user_command(call: types.CallbackQuery):
             file_name = f"new_data_limit_users_{int(now.timestamp() * 1000)}.txt"
             with open(file_name, "w") as f:
                 f.write("USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n")
-                for user in users:
+                for dbuser in users:
                     try:
-                        if user.data_limit and user.status not in [UserStatus.limited, UserStatus.expired]:
-                            user = crud.update_user(db, user, UserModify(data_limit=(user.data_limit + data_limit)))
+                        if dbuser.data_limit and dbuser.status not in [UserStatus.limited, UserStatus.expired]:
+                            dbuser = crud.update_user(
+                                db, dbuser, UserModify(data_limit=int(dbuser.data_limit + data_limit))
+                            )
                             counter += 1
                             f.write(
-                                f"{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else 'never'}\
-\t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else 'Unlimited'}\
-\t{user.status}\n"
+                                f"{dbuser.username}\
+\t{datetime.fromtimestamp(dbuser.expire) if dbuser.expire else 'never'}\
+\t{readable_size(dbuser.used_traffic) if dbuser.used_traffic else 0}\
+/{readable_size(dbuser.data_limit) if dbuser.data_limit else 'Unlimited'}\
+\t{dbuser.status}\n"
                             )
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
@@ -2009,7 +2028,7 @@ def confirm_user_command(call: types.CallbackQuery):
 <b>According to:</b> <code>{"+" if data_limit > 0 else "-"}{readable_size(abs(data_limit))}</code>
 <b>Count:</b> <code>{counter}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>By :</b> <a href="tg://dbuser?id={chat_id}">{full_name}</a>"""
                 try:
                     with open(file_name, "rb") as document:
                         bot.send_document(
@@ -2031,25 +2050,25 @@ def confirm_user_command(call: types.CallbackQuery):
             file_name = f"new_expiry_users_{int(now.timestamp() * 1000)}.txt"
             with open(file_name, "w") as f:
                 f.write("USERNAME\tEXIPRY\tUSAGE/LIMIT\tSTATUS\n")
-                for user in users:
+                for dbuser in users:
                     try:
-                        if user.expire and user.status not in [UserStatus.limited, UserStatus.expired]:
-                            user = crud.update_user(
+                        if dbuser.expire and dbuser.status not in [UserStatus.limited, UserStatus.expired]:
+                            dbuser = crud.update_user(
                                 db,
-                                user,
+                                dbuser,
                                 UserModify(
                                     expire=int(
-                                        (datetime.fromtimestamp(user.expire) + relativedelta(days=days)).timestamp()
+                                        (datetime.fromtimestamp(dbuser.expire) + relativedelta(days=days)).timestamp()
                                     )
                                 ),
                             )
                             counter += 1
                             f.write(
-                                f"{user.username}\
-\t{datetime.fromtimestamp(user.expire) if user.expire else 'never'}\
-\t{readable_size(user.used_traffic) if user.used_traffic else 0}\
-/{readable_size(user.data_limit) if user.data_limit else 'Unlimited'}\
-\t{user.status}\n"
+                                f"{dbuser.username}\
+\t{datetime.fromtimestamp(dbuser.expire) if dbuser.expire else 'never'}\
+\t{readable_size(dbuser.used_traffic) if dbuser.used_traffic else 0}\
+/{readable_size(dbuser.data_limit) if dbuser.data_limit else 'Unlimited'}\
+\t{dbuser.status}\n"
                             )
                     except sqlalchemy.exc.IntegrityError:
                         db.rollback()
@@ -2067,7 +2086,7 @@ def confirm_user_command(call: types.CallbackQuery):
 <b>According to:</b> <code>{days} Days</code>
 <b>Count:</b> <code>{counter}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>By :</b> <a href="tg://dbuser?id={chat_id}">{full_name}</a>"""
                 try:
                     with open(file_name, "rb") as document:
                         bot.send_document(
@@ -2087,10 +2106,10 @@ def confirm_user_command(call: types.CallbackQuery):
         with GetDB() as db:
             users = crud.get_users(db)
             unsuccessful = 0
-            for user in users:
-                inbound_tags = [j for i in user.inbounds for j in user.inbounds[i]]
+            for dbuser in users:
+                inbound_tags = [j for i in dbuser.inbounds for j in dbuser.inbounds[i]]
                 protocol = xray.config.inbounds_by_tag[inbound]["protocol"]
-                new_inbounds = user.inbounds
+                new_inbounds = dbuser.inbounds
                 if data == "inbound_add":
                     if inbound not in inbound_tags:
                         if protocol in list(new_inbounds.keys()):
@@ -2105,9 +2124,9 @@ def confirm_user_command(call: types.CallbackQuery):
                 if (data == "inbound_remove" and inbound in inbound_tags) or (
                     data == "inbound_add" and inbound not in inbound_tags
                 ):
-                    proxies = {p.type.value: p.settings for p in user.proxies}
+                    proxies = {p.type.value: p.settings for p in dbuser.proxies}
                     for protocol in xray.config.inbounds_by_protocol:
-                        if protocol in new_inbounds and protocol not in user.inbounds:
+                        if protocol in new_inbounds and protocol not in dbuser.inbounds:
                             proxies.update(
                                 {
                                     protocol: {"flow": settings.telegram_default_vless_flow}
@@ -2115,12 +2134,16 @@ def confirm_user_command(call: types.CallbackQuery):
                                     else {}
                                 }
                             )
-                        elif protocol in user.inbounds and protocol not in new_inbounds:
+                        elif protocol in dbuser.inbounds and protocol not in new_inbounds:
                             del proxies[protocol]
                     try:
-                        user = crud.update_user(db, user, UserModify(inbounds=new_inbounds, proxies=proxies))
-                        if user.status == UserStatus.active:
-                            xray.operations.update_user(user)
+                        dbuser = crud.update_user(
+                            db,
+                            dbuser,
+                            UserModify(inbounds=new_inbounds, proxies=cast("dict[ProxyTypes, ProxySettings]", proxies)),
+                        )
+                        if dbuser.status == UserStatus.active:
+                            xray.operations.update_user(dbuser)
                     except Exception:
                         db.rollback()
                         unsuccessful += 1
@@ -2140,7 +2163,7 @@ def confirm_user_command(call: types.CallbackQuery):
 ➖➖➖➖➖➖➖➖➖
 <b>Inbound:</b> <code>{inbound}</code>
 ➖➖➖➖➖➖➖➖➖
-<b>By :</b> <a href="tg://user?id={chat_id}">{full_name}</a>"""
+<b>By :</b> <a href="tg://dbuser?id={chat_id}">{full_name}</a>"""
                 with contextlib.suppress(ApiTelegramException):
                     bot.send_message(settings.telegram_logger_channel_id, text, "HTML")
 
@@ -2173,7 +2196,7 @@ def confirm_user_command(call: types.CallbackQuery):
 
 
 @bot.message_handler(commands=["user"], is_admin=True)
-def search_user(message: types.Message):
+def search_user(message: types.Message) -> Any:
     args = extract_arguments(message.text)
     if not args:
         return bot.reply_to(

@@ -3,6 +3,7 @@ from rich.table import Table
 
 from app.db import GetDB, crud
 from app.db.models import User
+from app.models.user import UserStatus
 from app.utils.system import readable_size
 
 from . import utils
@@ -16,9 +17,9 @@ def list_users(
     limit: int | None = typer.Option(None, *utils.FLAGS["limit"]),
     username: list[str] | None = typer.Option(None, *utils.FLAGS["username"], help="Search by username(s)"),
     search: str | None = typer.Option(None, *utils.FLAGS["search"], help="Search by username/note"),
-    status: crud.UserStatus | None = typer.Option(None, *utils.FLAGS["status"]),
+    status: UserStatus | None = typer.Option(None, *utils.FLAGS["status"]),
     admins: list[str] | None = typer.Option(None, *utils.FLAGS["admin"], help="Search by owner admin's username(s)"),
-):
+) -> None:
     """
     Displays a table of users
 
@@ -58,17 +59,18 @@ def list_users(
 
 @app.command(name="set-owner")
 def set_owner(
-    username: str = typer.Option(None, *utils.FLAGS["username"], prompt=True),
-    admin: str = typer.Option(None, "--admin", "--owner", prompt=True, help="Admin's username"),
+    username: str | None = typer.Option(None, *utils.FLAGS["username"], prompt=True),
+    admin: str | None = typer.Option(None, "--admin", "--owner", prompt=True, help="Admin's username"),
     yes_to_all: bool = typer.Option(False, *utils.FLAGS["yes_to_all"], help="Skips confirmations"),
-):
+) -> None:
     """
     Transfers user's ownership
 
     NOTE: This command needs additional confirmation for users who already have an owner.
     """
+    assert username is not None and admin is not None  # typer prompts for both options
     with GetDB() as db:
-        user: User = utils.raise_if_falsy(crud.get_user(db, username=username), f'User "{username}" not found.')
+        user = utils.raise_if_falsy(crud.get_user(db, username=username), f'User "{username}" not found.')
 
         dbadmin = utils.raise_if_falsy(crud.get_admin(db, username=admin), f'Admin "{admin}" not found.')
 

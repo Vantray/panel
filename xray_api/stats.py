@@ -54,7 +54,7 @@ class OutboundStatsResponse:
 class Stats(XRayBase):
     def get_sys_stats(self, timeout: int | None = None) -> SysStatsResponse:
         try:
-            stub = command_pb2_grpc.StatsServiceStub(self._channel)
+            stub = command_pb2_grpc.StatsServiceStub(self._channel)  # type: ignore[no-untyped-call]
             r = stub.GetSysStats(command_pb2.SysStatsRequest(), timeout=timeout)
 
         except grpc.RpcError as e:
@@ -70,19 +70,21 @@ class Stats(XRayBase):
             frees=r.Frees,
             live_objects=r.LiveObjects,
             pause_total_ns=r.PauseTotalNs,
-            uptime=r.Uptime
+            uptime=r.Uptime,
         )
 
-    def query_stats(self, pattern: str, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
+    def query_stats(
+        self, pattern: str, reset: bool = False, timeout: int | None = None
+    ) -> typing.Iterable[StatResponse]:
         try:
-            stub = command_pb2_grpc.StatsServiceStub(self._channel)
+            stub = command_pb2_grpc.StatsServiceStub(self._channel)  # type: ignore[no-untyped-call]
             r = stub.QueryStats(command_pb2.QueryStatsRequest(pattern=pattern, reset=reset), timeout=timeout)
 
         except grpc.RpcError as e:
             raise RelatedError(e)
 
         for stat in r.stat:
-            type, name, _, link = stat.name.split('>>>')
+            type, name, _, link = stat.name.split(">>>")
             yield StatResponse(name, type, link, stat.value)
 
     def get_users_stats(self, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
@@ -94,30 +96,30 @@ class Stats(XRayBase):
     def get_outbounds_stats(self, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
         return self.query_stats("outbound>>>", reset=reset, timeout=timeout)
 
-    def get_user_stats(self, email: str, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
+    def get_user_stats(self, email: str, reset: bool = False, timeout: int | None = None) -> UserStatsResponse:
         uplink, downlink = 0, 0
         for stat in self.query_stats(f"user>>>{email}>>>", reset=reset, timeout=timeout):
-            if stat.link == 'uplink':
+            if stat.link == "uplink":
                 uplink = stat.value
-            if stat.link == 'downlink':
+            if stat.link == "downlink":
                 downlink = stat.value
 
         return UserStatsResponse(email=email, uplink=uplink, downlink=downlink)
 
-    def get_inbound_stats(self, tag: str, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
+    def get_inbound_stats(self, tag: str, reset: bool = False, timeout: int | None = None) -> InboundStatsResponse:
         uplink, downlink = 0, 0
         for stat in self.query_stats(f"inbound>>>{tag}>>>", reset=reset, timeout=timeout):
-            if stat.link == 'uplink':
+            if stat.link == "uplink":
                 uplink = stat.value
-            if stat.link == 'downlink':
+            if stat.link == "downlink":
                 downlink = stat.value
         return InboundStatsResponse(tag=tag, uplink=uplink, downlink=downlink)
 
-    def get_outbound_stats(self, tag: str, reset: bool = False, timeout: int | None = None) -> typing.Iterable[StatResponse]:
+    def get_outbound_stats(self, tag: str, reset: bool = False, timeout: int | None = None) -> OutboundStatsResponse:
         uplink, downlink = 0, 0
         for stat in self.query_stats(f"outbound>>>{tag}>>>", reset=reset, timeout=timeout):
-            if stat.link == 'uplink':
+            if stat.link == "uplink":
                 uplink = stat.value
-            if stat.link == 'downlink':
+            if stat.link == "downlink":
                 downlink = stat.value
         return OutboundStatsResponse(tag=tag, uplink=uplink, downlink=downlink)

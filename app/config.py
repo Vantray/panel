@@ -1,11 +1,11 @@
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
-def _split(v, sep: str | None = ",") -> list[str]:
+def _split(v: Any, sep: str | None = ",") -> list[str]:
     if isinstance(v, str):
         return [i.strip() for i in v.split(sep) if i.strip()]
     return list(v or [])
@@ -132,17 +132,17 @@ class Settings(BaseSettings):
 
     @field_validator("allowed_origins", "login_notify_white_list", "webhook_address", mode="before")
     @classmethod
-    def _csv_str(cls, v):
+    def _csv_str(cls, v: Any) -> list[str]:
         return _split(v, ",")
 
     @field_validator("xray_exclude_inbound_tags", mode="before")
     @classmethod
-    def _space_separated(cls, v):
+    def _space_separated(cls, v: Any) -> list[str]:
         return _split(v, None)
 
     @field_validator("telegram_admin_id", mode="before")
     @classmethod
-    def _admin_ids(cls, v):
+    def _admin_ids(cls, v: Any) -> list[Any] | Any:
         if isinstance(v, str):
             return [int(i) for i in _split(v, ",") if i.isdigit()]
         if isinstance(v, int):
@@ -151,7 +151,7 @@ class Settings(BaseSettings):
 
     @field_validator("notify_reached_usage_percent", "notify_days_left", mode="before")
     @classmethod
-    def _int_csv(cls, v):
+    def _int_csv(cls, v: Any) -> list[str] | Any:
         if isinstance(v, str):
             return [int(i) for i in _split(v, ",")]
         if isinstance(v, int):

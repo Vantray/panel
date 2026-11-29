@@ -1,34 +1,35 @@
 import os
 from datetime import datetime
+from typing import Any
 
 import yaml
 
 from app.utils.system import readable_size
 
 
-def to_yaml(obj):
+def to_yaml(obj: Any) -> str:
     if not obj:
         return ""
 
     return yaml.dump(obj, allow_unicode=True, indent=2)
 
 
-def exclude_keys(obj, *target_keys):
+def exclude_keys(obj: dict[str, Any], *target_keys: str) -> dict[str, Any]:
     return {key: val for key, val in obj.items() if key not in target_keys}
 
 
-def only_keys(obj, *target_keys):
+def only_keys(obj: dict[str, Any], *target_keys: str) -> dict[str, Any]:
     return {key: val for key, val in obj.items() if key in target_keys}
 
 
-def datetimeformat(dt):
+def datetimeformat(dt: datetime | int) -> str:
     if isinstance(dt, int):
         dt = datetime.fromtimestamp(dt)
     formatted_datetime = dt.strftime("%Y-%m-%d %H:%M:%S")
     return formatted_datetime
 
 
-def env_override(value, key):
+def env_override(value: Any, key: str) -> Any:
     return os.getenv(key, value)
 
 

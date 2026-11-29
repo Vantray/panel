@@ -1,11 +1,16 @@
 import re
 from datetime import datetime as dt
+from typing import TYPE_CHECKING, Any, cast
 
 from dateutil.relativedelta import relativedelta
 
-from app.models.user import User, UserResponse, UserStatus
-from app.models.user_template import UserTemplate
+from app.models.user import UserResponse, UserStatus
+from app.models.user_template import UserTemplateResponse
 from app.utils.system import readable_size
+
+if TYPE_CHECKING:
+    from app.db.models import User as DBUser
+    from app.db.models import UserTemplate as DBUserTemplate
 
 statuses = {
     UserStatus.active: "✅",
@@ -16,7 +21,7 @@ statuses = {
 }
 
 
-def time_to_string(time: dt):
+def time_to_string(time: dt) -> str:
     now = dt.now()
     if time < now:
         delta = now - time
@@ -46,7 +51,7 @@ def time_to_string(time: dt):
             return "very soon"
 
 
-def get_user_info_text(db_user: User) -> str:
+def get_user_info_text(db_user: DBUser) -> str:
     user: UserResponse = UserResponse.model_validate(db_user)
     data_limit = readable_size(user.data_limit) if user.data_limit else "Unlimited"
     used_traffic = readable_size(user.used_traffic) if user.used_traffic else "-"
@@ -81,9 +86,9 @@ def get_user_info_text(db_user: User) -> str:
 🚀 <b><a href="{user.subscription_url}">Subscription</a>:</b> <code>{user.subscription_url}</code>"""
 
 
-def get_template_info_text(template: UserTemplate):
+def get_template_info_text(template: UserTemplateResponse | DBUserTemplate) -> str:
     protocols = ""
-    for p, inbounds in template.inbounds.items():
+    for p, inbounds in cast(dict[Any, Any], template.inbounds).items():
         protocols += f"\n├─ <b>{p.upper()}</b>\n"
         protocols += "├───" + ", ".join([f"<code>{i}</code>" for i in inbounds])
     data_limit = readable_size(template.data_limit) if template.data_limit else "Unlimited"
@@ -103,7 +108,8 @@ Protocols: {protocols}"""
     return text
 
 
-def get_number_at_end(username: str):
+def get_number_at_end(username: str) -> str | None:
     n = re.search(r"(\d+)$", username)
     if n:
         return n.group(1)
+    return None

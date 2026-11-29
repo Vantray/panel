@@ -9,7 +9,8 @@ from app.db import GetDB, crud
 from app.models.node import NodeStatus
 from app.models.user import UserResponse
 from app.utils.concurrency import threaded_function
-from app.xray.node import XRayNode
+from app.xray.config import XRayConfig
+from app.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from xray_api import XRay as XRayAPI
 from xray_api.types.account import Account, XTLSFlows
 
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
 
 @cache
-def get_tls():
+def get_tls() -> dict[str, str]:
     from app.db import GetDB, get_tls_certificate
 
     with GetDB() as db:
@@ -28,26 +29,26 @@ def get_tls():
 
 
 @threaded_function
-def _add_user_to_inbound(api: XRayAPI, inbound_tag: str, account: Account):
+def _add_user_to_inbound(api: XRayAPI, inbound_tag: str, account: Account) -> None:
     with contextlib.suppress(xray.exc.EmailExistsError, xray.exc.ConnectionError):
         api.add_inbound_user(tag=inbound_tag, user=account, timeout=30)
 
 
 @threaded_function
-def _remove_user_from_inbound(api: XRayAPI, inbound_tag: str, email: str):
+def _remove_user_from_inbound(api: XRayAPI, inbound_tag: str, email: str) -> None:
     with contextlib.suppress(xray.exc.EmailNotFoundError, xray.exc.ConnectionError):
         api.remove_inbound_user(tag=inbound_tag, email=email, timeout=30)
 
 
 @threaded_function
-def _alter_inbound_user(api: XRayAPI, inbound_tag: str, account: Account):
+def _alter_inbound_user(api: XRayAPI, inbound_tag: str, account: Account) -> None:
     with contextlib.suppress(xray.exc.EmailNotFoundError, xray.exc.ConnectionError):
         api.remove_inbound_user(tag=inbound_tag, email=account.email, timeout=30)
     with contextlib.suppress(xray.exc.EmailExistsError, xray.exc.ConnectionError):
         api.add_inbound_user(tag=inbound_tag, user=account, timeout=30)
 
 
-def add_user(dbuser: DBUser):
+def add_user(dbuser: DBUser) -> None:
     user = UserResponse.model_validate(dbuser)
     email = f"{dbuser.id}.{dbuser.username}"
 
@@ -73,7 +74,7 @@ def add_user(dbuser: DBUser):
                     _add_user_to_inbound(node.api, inbound_tag, account)
 
 
-def remove_user(dbuser: DBUser):
+def remove_user(dbuser: DBUser) -> None:
     email = f"{dbuser.id}.{dbuser.username}"
 
     for inbound_tag in xray.config.inbounds_by_tag:
@@ -83,7 +84,7 @@ def remove_user(dbuser: DBUser):
                 _remove_user_from_inbound(node.api, inbound_tag, email)
 
 
-def update_user(dbuser: DBUser):
+def update_user(dbuser: DBUser) -> None:
     user = UserResponse.model_validate(dbuser)
     email = f"{dbuser.id}.{dbuser.username}"
 
@@ -120,7 +121,7 @@ def update_user(dbuser: DBUser):
                 _remove_user_from_inbound(node.api, inbound_tag, email)
 
 
-def remove_node(node_id: int):
+def remove_node(node_id: int) -> None:
     if node_id in xray.nodes:
         try:
             xray.nodes[node_id].disconnect()
@@ -131,7 +132,7 @@ def remove_node(node_id: int):
                 del xray.nodes[node_id]
 
 
-def add_node(dbnode: DBNode):
+def add_node(dbnode: DBNode) -> ReSTXRayNode | RPyCXRayNode:
     remove_node(dbnode.id)
 
     tls = get_tls()
@@ -147,7 +148,9 @@ def add_node(dbnode: DBNode):
     return xray.nodes[dbnode.id]
 
 
-def _change_node_status(node_id: int, status: NodeStatus, message: str = None, version: str = None):
+def _change_node_status(
+    node_id: int, status: NodeStatus, message: str | None = None, version: str | None = None
+) -> None:
     with GetDB() as db:
         try:
             dbnode = crud.get_node_by_id(db, node_id)
@@ -163,12 +166,11 @@ def _change_node_status(node_id: int, status: NodeStatus, message: str = None, v
             db.rollback()
 
 
-global _connecting_nodes
-_connecting_nodes = {}
+_connecting_nodes: dict[int, bool] = {}
 
 
 @threaded_function
-def connect_node(node_id, config=None):
+def connect_node(node_id: int, config: XRayConfig | None = None) -> None:
     global _connecting_nodes
 
     if _connecting_nodes.get(node_id):
@@ -210,7 +212,7 @@ def connect_node(node_id, config=None):
 
 
 @threaded_function
-def restart_node(node_id, config=None):
+def restart_node(node_id: int, config: XRayConfig | None = None) -> None:
     with GetDB() as db:
         dbnode = crud.get_node_by_id(db, node_id)
 

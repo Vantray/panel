@@ -1,5 +1,6 @@
 import asyncio
 import time
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, WebSocket
 from sqlalchemy.exc import IntegrityError
@@ -20,10 +21,13 @@ from app.models.node import (
 from app.models.proxy import ProxyHost
 from app.utils import responses
 
-router = APIRouter(tags=["Node"], prefix="/api", responses={401: responses._401, 403: responses._403})
+if TYPE_CHECKING:
+    from app.db.models import Node as DBNode
+
+router: APIRouter = APIRouter(tags=["Node"], prefix="/api", responses={401: responses._401, 403: responses._403})
 
 
-def add_host_if_needed(new_node: NodeCreate, db: Session):
+def add_host_if_needed(new_node: NodeCreate, db: Session) -> None:
     """Add a host if specified in the new node settings."""
     if new_node.add_as_new_host:
         host = ProxyHost(
@@ -36,7 +40,7 @@ def add_host_if_needed(new_node: NodeCreate, db: Session):
 
 
 @router.get("/node/settings", response_model=NodeSettings)
-def get_node_settings(db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)):
+def get_node_settings(db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)) -> NodeSettings:
     """Retrieve the current node settings, including TLS certificate."""
     tls = crud.get_tls_certificate(db)
     return NodeSettings(certificate=tls.certificate)
@@ -48,7 +52,7 @@ def add_node(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
     _: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Add a new node to the database and optionally add it as a host."""
     try:
         dbnode = crud.create_node(db, new_node)
@@ -65,15 +69,15 @@ def add_node(
 
 @router.get("/node/{node_id}", response_model=NodeResponse)
 def get_node(
-    dbnode: NodeResponse = Depends(get_dbnode),
+    dbnode: DBNode = Depends(get_dbnode),
     _: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Retrieve details of a specific node by its ID."""
     return dbnode
 
 
 @router.websocket("/node/{node_id}/logs")
-async def node_logs(node_id: int, websocket: WebSocket, db: Session = Depends(get_db)):
+async def node_logs(node_id: int, websocket: WebSocket, db: Session = Depends(get_db)) -> None:
     token = websocket.query_params.get("token") or websocket.headers.get("Authorization", "").removeprefix("Bearer ")
     admin = Admin.get_admin(token, db)
     if not admin:
@@ -88,7 +92,7 @@ async def node_logs(node_id: int, websocket: WebSocket, db: Session = Depends(ge
     if not xray.nodes[node_id].connected:
         return await websocket.close(reason="Node is not connected", code=4400)
 
-    interval = websocket.query_params.get("interval")
+    interval: str | float | None = websocket.query_params.get("interval")
     if interval:
         try:
             interval = float(interval)
@@ -100,7 +104,7 @@ async def node_logs(node_id: int, websocket: WebSocket, db: Session = Depends(ge
     await websocket.accept()
 
     cache = ""
-    last_sent_ts = 0
+    last_sent_ts = 0.0
     node = xray.nodes[node_id]
     with node.get_logs() as logs:
         while True:
@@ -137,7 +141,7 @@ async def node_logs(node_id: int, websocket: WebSocket, db: Session = Depends(ge
 
 
 @router.get("/nodes", response_model=list[NodeResponse])
-def get_nodes(db: Session = Depends(get_db), _: Admin = Depends(Admin.check_sudo_admin)):
+def get_nodes(db: Session = Depends(get_db), _: Admin = Depends(Admin.check_sudo_admin)) -> Any:
     """Retrieve a list of all nodes. Accessible only to sudo admins."""
     return crud.get_nodes(db)
 
@@ -146,10 +150,10 @@ def get_nodes(db: Session = Depends(get_db), _: Admin = Depends(Admin.check_sudo
 def modify_node(
     modified_node: NodeModify,
     bg: BackgroundTasks,
-    dbnode: NodeResponse = Depends(get_node),
+    dbnode: DBNode = Depends(get_node),
     db: Session = Depends(get_db),
     _: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Update a node's details. Only accessible to sudo admins."""
     updated_node = crud.update_node(db, dbnode, modified_node)
     xray.operations.remove_node(updated_node.id)
@@ -163,9 +167,9 @@ def modify_node(
 @router.post("/node/{node_id}/reconnect")
 def reconnect_node(
     bg: BackgroundTasks,
-    dbnode: NodeResponse = Depends(get_node),
+    dbnode: DBNode = Depends(get_node),
     _: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, str]:
     """Trigger a reconnection for the specified node. Only accessible to sudo admins."""
     bg.add_task(xray.operations.connect_node, node_id=dbnode.id)
     return {"detail": "Reconnection task scheduled"}
@@ -173,10 +177,10 @@ def reconnect_node(
 
 @router.delete("/node/{node_id}")
 def remove_node(
-    dbnode: NodeResponse = Depends(get_node),
+    dbnode: DBNode = Depends(get_node),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, str]:
     """Delete a node and remove it from xray in the background."""
     crud.remove_node(db, dbnode)
     xray.operations.remove_node(dbnode.id)
@@ -191,10 +195,10 @@ def get_usage(
     start: str = "",
     end: str = "",
     _: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, Any]:
     """Retrieve usage statistics for nodes within a specified date range."""
-    start, end = validate_dates(start, end)
+    start_dt, end_dt = validate_dates(start, end)
 
-    usages = crud.get_nodes_usage(db, start, end)
+    usages = crud.get_nodes_usage(db, start_dt, end_dt)
 
     return {"usages": usages}

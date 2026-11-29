@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from telebot.custom_filters import ChatFilter
 from telebot.util import extract_arguments
@@ -12,7 +13,7 @@ bot.add_custom_filter(ChatFilter())
 
 
 @bot.message_handler(commands=["usage"])
-def usage_command(message):
+def usage_command(message: Any) -> Any:
     username = extract_arguments(message.text)
     if not username:
         return bot.reply_to(message, "Usage: `/usage <username>`", parse_mode="MarkdownV2")

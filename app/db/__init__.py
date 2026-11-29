@@ -1,3 +1,6 @@
+from collections.abc import Generator
+from types import TracebackType
+
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -5,20 +8,25 @@ from .base import Base, SessionLocal, engine  # noqa
 
 
 class GetDB:  # Context Manager
-    def __init__(self):
+    def __init__(self) -> None:
         self.db = SessionLocal()
 
-    def __enter__(self):
+    def __enter__(self) -> Session:
         return self.db
 
-    def __exit__(self, exc_type, exc_value, traceback):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         if isinstance(exc_value, SQLAlchemyError):
             self.db.rollback()  # rollback on exception
 
         self.db.close()
 
 
-def get_db():  # Dependency
+def get_db() -> Generator[Session]:  # Dependency
     with GetDB() as db:
         yield db
 

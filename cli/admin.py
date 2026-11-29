@@ -16,17 +16,17 @@ from . import utils
 app = typer.Typer(no_args_is_help=True)
 
 
-def validate_telegram_id(value: int | str) -> int | None:
+def validate_telegram_id(value: int | str) -> int:
     if not value:
         return 0
     if not isinstance(value, int) and not value.isdigit():
         raise typer.BadParameter("Telegram ID must be an integer.")
     if int(value) < 0:
         raise typer.BadParameter("Telegram ID must be a positive integer.")
-    return value
+    return int(value)
 
 
-def validate_discord_webhook(value: str) -> str | None:
+def validate_discord_webhook(value: str) -> str:
     if not value or value == "0":
         return ""
     if not value.startswith("https://discord.com/api/webhooks/"):
@@ -36,8 +36,9 @@ def validate_discord_webhook(value: str) -> str | None:
 
 def calculate_admin_usage(admin_id: int) -> str:
     with GetDB() as db:
-        usage = db.query(func.sum(User.used_traffic)).filter_by(admin_id=admin_id).first()[0]
-        return readable_size(int(usage or 0))
+        row = db.query(func.sum(User.used_traffic)).filter_by(admin_id=admin_id).first()
+        assert row  # aggregate query always returns a single row
+        return readable_size(int(row[0] or 0))
 
 
 def calculate_admin_reseted_usage(admin_id: int) -> str:
@@ -51,7 +52,7 @@ def list_admins(
     offset: int | None = typer.Option(None, *utils.FLAGS["offset"]),
     limit: int | None = typer.Option(None, *utils.FLAGS["limit"]),
     username: str | None = typer.Option(None, *utils.FLAGS["username"], help="Search by username"),
-):
+) -> None:
     """Displays a table of admins"""
     with GetDB() as db:
         admins: list[Admin] = crud.get_admins(db, offset=offset, limit=limit, username=username)
@@ -86,16 +87,17 @@ def list_admins(
 def delete_admin(
     username: str = typer.Option(..., *utils.FLAGS["username"], prompt=True),
     yes_to_all: bool = typer.Option(False, *utils.FLAGS["yes_to_all"], help="Skips confirmations"),
-):
+) -> None:
     """
     Deletes the specified admin
 
     Confirmations can be skipped using `--yes/-y` option.
     """
     with GetDB() as db:
-        admin: Admin | None = crud.get_admin(db, username=username)
+        admin = crud.get_admin(db, username=username)
         if not admin:
             utils.error(f'There\'s no admin with username "{username}"!')
+        assert admin  # error() exits the CLI above
 
         if yes_to_all or typer.confirm(f'Are you sure about deleting "{username}"?', default=False):
             crud.remove_admin(db, admin)
@@ -111,13 +113,13 @@ def create_admin(
     password: str = typer.Option(
         ..., prompt=True, confirmation_prompt=True, hide_input=True, hidden=True, envvar=utils.PASSWORD_ENVIRON_NAME
     ),
-    telegram_id: str = typer.Option(
-        "", *utils.FLAGS["telegram_id"], prompt="Telegram ID", show_default=False, callback=validate_telegram_id
+    telegram_id: int = typer.Option(
+        0, *utils.FLAGS["telegram_id"], prompt="Telegram ID", show_default=False, callback=validate_telegram_id
     ),
     discord_webhook: str = typer.Option(
         "", *utils.FLAGS["discord_webhook"], prompt=True, show_default=False, callback=validate_discord_webhook
     ),
-):
+) -> None:
     """
     Creates an admin
 
@@ -141,14 +143,14 @@ def create_admin(
 
 
 @app.command(name="update")
-def update_admin(username: str = typer.Option(..., *utils.FLAGS["username"], prompt=True, show_default=False)):
+def update_admin(username: str = typer.Option(..., *utils.FLAGS["username"], prompt=True, show_default=False)) -> None:
     """
     Updates the specified admin
 
     NOTE: This command CAN NOT be used non-interactively.
     """
 
-    def _get_modify_model(admin: Admin):
+    def _get_modify_model(admin: Admin) -> AdminPartialModify:
         Console().print(Panel(f'Editing "{username}". Just press "Enter" to leave each field unchanged.'))
 
         is_sudo: bool = typer.confirm("Is sudo", default=admin.is_sudo)
@@ -158,28 +160,34 @@ def update_admin(username: str = typer.Option(..., *utils.FLAGS["username"], pro
         )
 
         telegram_id: str = typer.prompt("Telegram ID (Enter 0 to clear current value)", default=admin.telegram_id or "")
-        telegram_id = validate_telegram_id(telegram_id)
+        validated_telegram_id = validate_telegram_id(telegram_id)
 
         discord_webhook: str = typer.prompt(
             "Discord webhook (Enter 0 to clear current value)", default=admin.discord_webhook or ""
         )
-        discord_webhook = validate_discord_webhook(discord_webhook)
+        validated_discord_webhook = validate_discord_webhook(discord_webhook)
 
         return AdminPartialModify(
-            is_sudo=is_sudo, password=new_password, telegram_id=telegram_id, discord_webhook=discord_webhook
+            is_sudo=is_sudo,
+            password=new_password,
+            telegram_id=validated_telegram_id,
+            discord_webhook=validated_discord_webhook,
         )
 
     with GetDB() as db:
-        admin: Admin | None = crud.get_admin(db, username=username)
+        admin = crud.get_admin(db, username=username)
         if not admin:
             utils.error(f'There\'s no admin with username "{username}"!')
+        assert admin  # error() exits the CLI above
 
         crud.partial_update_admin(db, admin, _get_modify_model(admin))
         utils.success(f'Admin "{username}" updated successfully.')
 
 
 @app.command(name="import-from-env")
-def import_from_env(yes_to_all: bool = typer.Option(False, *utils.FLAGS["yes_to_all"], help="Skips confirmations")):
+def import_from_env(
+    yes_to_all: bool = typer.Option(False, *utils.FLAGS["yes_to_all"], help="Skips confirmations"),
+) -> None:
     """
     Imports the sudo admin from env
 
@@ -197,7 +205,7 @@ def import_from_env(yes_to_all: bool = typer.Option(False, *utils.FLAGS["yes_to_
         )
 
     with GetDB() as db:
-        admin: None | Admin = None
+        admin: Admin | None = None
 
         # If env admin already exists
         if current_admin := crud.get_admin(db, username=username):

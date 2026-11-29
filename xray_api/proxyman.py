@@ -4,13 +4,14 @@ from xray_api.base import XRayBase
 from xray_api.exceptions import RelatedError
 from xray_api.proto.app.proxyman.command import command_pb2, command_pb2_grpc
 from xray_api.proto.common.protocol import user_pb2
+from xray_api.proto.common.serial.typed_message_pb2 import TypedMessage
 from xray_api.types.account import Account
-from xray_api.types.message import Message, TypedMessage
+from xray_api.types.message import Message
 
 
 class Proxyman(XRayBase):
     def alter_inbound(self, tag: str, operation: TypedMessage, timeout: int | None = None) -> bool:
-        stub = command_pb2_grpc.HandlerServiceStub(self._channel)
+        stub = command_pb2_grpc.HandlerServiceStub(self._channel)  # type: ignore[no-untyped-call]
         try:
             stub.AlterInbound(command_pb2.AlterInboundRequest(tag=tag, operation=operation), timeout=timeout)
             return True
@@ -19,7 +20,7 @@ class Proxyman(XRayBase):
             raise RelatedError(e)
 
     def alter_outbound(self, tag: str, operation: TypedMessage, timeout: int | None = None) -> bool:
-        stub = command_pb2_grpc.HandlerServiceStub(self._channel)
+        stub = command_pb2_grpc.HandlerServiceStub(self._channel)  # type: ignore[no-untyped-call]
         try:
             stub.AlterInbound(command_pb2.AlterOutboundRequest(tag=tag, operation=operation), timeout=timeout)
             return True
@@ -32,53 +33,41 @@ class Proxyman(XRayBase):
             tag=tag,
             operation=Message(
                 command_pb2.AddUserOperation(
-                    user=user_pb2.User(
-                        level=user.level,
-                        email=user.email,
-                        account=user.message
-                    )
+                    user=user_pb2.User(level=user.level, email=user.email, account=user.message)
                 )
-            ), timeout=timeout)
+            ),
+            timeout=timeout,
+        )
 
     def remove_inbound_user(self, tag: str, email: str, timeout: int | None = None) -> bool:
         return self.alter_inbound(
-            tag=tag,
-            operation=Message(
-                command_pb2.RemoveUserOperation(
-                    email=email
-                )
-            ), timeout=timeout)
+            tag=tag, operation=Message(command_pb2.RemoveUserOperation(email=email)), timeout=timeout
+        )
 
     def add_outbound_user(self, tag: str, user: Account, timeout: int | None = None) -> bool:
         return self.alter_outbound(
             tag=tag,
             operation=Message(
                 command_pb2.AddUserOperation(
-                    user=user_pb2.User(
-                        level=user.level,
-                        email=user.email,
-                        account=user.message
-                    )
+                    user=user_pb2.User(level=user.level, email=user.email, account=user.message)
                 )
-            ), timeout=timeout)
+            ),
+            timeout=timeout,
+        )
 
     def remove_outbound_user(self, tag: str, email: str, timeout: int | None = None) -> bool:
         return self.alter_outbound(
-            tag=tag,
-            operation=Message(
-                command_pb2.RemoveUserOperation(
-                    email=email
-                )
-            ), timeout=timeout)
+            tag=tag, operation=Message(command_pb2.RemoveUserOperation(email=email)), timeout=timeout
+        )
 
-    def add_inbound(self):
+    def add_inbound(self) -> None:
         raise NotImplementedError
 
-    def remove_inbound(self):
+    def remove_inbound(self) -> None:
         raise NotImplementedError
 
-    def add_outbound(self):
+    def add_outbound(self) -> None:
         raise NotImplementedError
 
-    def remove_outbound(self):
+    def remove_outbound(self) -> None:
         raise NotImplementedError

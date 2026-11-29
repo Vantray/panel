@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING, Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
@@ -10,7 +12,10 @@ from app.models.admin import Admin, AdminCreate, AdminModify, Token
 from app.utils import report, responses
 from app.utils.jwt import create_admin_token
 
-router = APIRouter(tags=["Admin"], prefix="/api", responses={401: responses._401})
+if TYPE_CHECKING:
+    from app.db.models import Admin as DBAdmin
+
+router: APIRouter = APIRouter(tags=["Admin"], prefix="/api", responses={401: responses._401})
 
 
 def get_client_ip(request: Request) -> str:
@@ -28,7 +33,7 @@ def admin_token(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
-):
+) -> Token:
     """Authenticate an admin and issue a token."""
     client_ip = get_client_ip(request)
 
@@ -56,7 +61,7 @@ def create_admin(
     new_admin: AdminCreate,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Create a new admin if the current admin has sudo privileges."""
     try:
         dbadmin = crud.create_admin(db, new_admin)
@@ -74,10 +79,10 @@ def create_admin(
 )
 def modify_admin(
     modified_admin: AdminModify,
-    dbadmin: Admin = Depends(get_admin_by_username),
+    dbadmin: DBAdmin = Depends(get_admin_by_username),
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Modify an existing admin's details."""
     if (dbadmin.username != current_admin.username) and dbadmin.is_sudo:
         raise HTTPException(
@@ -95,10 +100,10 @@ def modify_admin(
     responses={403: responses._403},
 )
 def remove_admin(
-    dbadmin: Admin = Depends(get_admin_by_username),
+    dbadmin: DBAdmin = Depends(get_admin_by_username),
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, str]:
     """Remove an admin from the database."""
     if dbadmin.is_sudo:
         raise HTTPException(
@@ -111,7 +116,7 @@ def remove_admin(
 
 
 @router.get("/admin", response_model=Admin)
-def get_current_admin(admin: Admin = Depends(Admin.get_current)):
+def get_current_admin(admin: Admin = Depends(Admin.get_current)) -> Admin:
     """Retrieve the current authenticated admin."""
     return admin
 
@@ -127,17 +132,17 @@ def get_admins(
     username: str | None = None,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Fetch a list of admins with optional filters for pagination and username."""
     return crud.get_admins(db, offset, limit, username)
 
 
 @router.post("/admin/{username}/users/disable", responses={403: responses._403, 404: responses._404})
 def disable_all_active_users(
-    dbadmin: Admin = Depends(get_admin_by_username),
+    dbadmin: DBAdmin = Depends(get_admin_by_username),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, str]:
     """Disable all active users under a specific admin"""
     crud.disable_all_active_users(db=db, admin=dbadmin)
     startup_config = xray.config.include_db_users()
@@ -150,10 +155,10 @@ def disable_all_active_users(
 
 @router.post("/admin/{username}/users/activate", responses={403: responses._403, 404: responses._404})
 def activate_all_disabled_users(
-    dbadmin: Admin = Depends(get_admin_by_username),
+    dbadmin: DBAdmin = Depends(get_admin_by_username),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> dict[str, str]:
     """Activate all disabled users under a specific admin"""
     crud.activate_all_disabled_users(db=db, admin=dbadmin)
     startup_config = xray.config.include_db_users()
@@ -170,10 +175,10 @@ def activate_all_disabled_users(
     responses={403: responses._403},
 )
 def reset_admin_usage(
-    dbadmin: Admin = Depends(get_admin_by_username),
+    dbadmin: DBAdmin = Depends(get_admin_by_username),
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Resets usage of admin."""
     return crud.reset_admin_usage(db, dbadmin)
 
@@ -184,7 +189,7 @@ def reset_admin_usage(
     responses={403: responses._403},
 )
 def get_admin_usage(
-    dbadmin: Admin = Depends(get_admin_by_username), current_admin: Admin = Depends(Admin.check_sudo_admin)
-):
+    dbadmin: DBAdmin = Depends(get_admin_by_username), current_admin: Admin = Depends(Admin.check_sudo_admin)
+) -> int:
     """Retrieve the usage of given admin."""
     return dbadmin.users_usage

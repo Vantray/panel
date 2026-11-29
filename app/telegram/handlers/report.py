@@ -1,19 +1,22 @@
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 from telebot.apihelper import ApiTelegramException
 from telebot.formatting import escape_html
 
 from app import logger
 from app.config import settings
-from app.db.models import User
 from app.models.admin import Admin
-from app.models.user import UserDataLimitResetStrategy
+from app.models.user import UserDataLimitResetStrategy, UserResponse
 from app.telegram import bot
 from app.telegram.utils.keyboard import BotKeyboard
 from app.utils.system import readable_size
 
+if TYPE_CHECKING:
+    from app.db.models import User as DBUser
 
-def report(text: str, chat_id: int = None, parse_mode="html", keyboard=None):
+
+def report(text: str, chat_id: int | None = None, parse_mode: str = "html", keyboard: Any = None) -> None:
     if bot and (settings.telegram_admin_id or settings.telegram_logger_channel_id):
         try:
             if settings.telegram_logger_channel_id:
@@ -31,13 +34,13 @@ def report_new_user(
     user_id: int,
     username: str,
     by: str,
-    expire_date: int,
-    data_limit: int,
-    proxies: list,
+    expire_date: int | None,
+    data_limit: int | None,
+    proxies: dict[Any, Any] | list[Any],
     has_next_plan: bool,
     data_limit_reset_strategy: UserDataLimitResetStrategy,
-    admin: Admin = None,
-):
+    admin: Admin | None = None,
+) -> None:
     text = """\
 🆕 <b>#Created</b>
 ➖➖➖➖➖➖➖➖➖
@@ -69,14 +72,14 @@ def report_new_user(
 
 def report_user_modification(
     username: str,
-    expire_date: int,
-    data_limit: int,
-    proxies: list,
+    expire_date: int | None,
+    data_limit: int | None,
+    proxies: dict[Any, Any] | list[Any],
     has_next_plan: bool,
     by: str,
     data_limit_reset_strategy: UserDataLimitResetStrategy,
-    admin: Admin = None,
-):
+    admin: Admin | None = None,
+) -> None:
     text = """\
 ✏️ <b>#Modified</b>
 ➖➖➖➖➖➖➖➖➖
@@ -107,7 +110,7 @@ def report_user_modification(
     )
 
 
-def report_user_deletion(username: str, by: str, admin: Admin = None):
+def report_user_deletion(username: str, by: str, admin: Admin | None = None) -> None:
     text = f"""\
 🗑 <b>#Deleted</b>
 ➖➖➖➖➖➖➖➖➖
@@ -119,7 +122,7 @@ def report_user_deletion(username: str, by: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_status_change(username: str, status: str, admin: Admin = None):
+def report_status_change(username: str, status: str, admin: Admin | None = None) -> None:
     _status = {
         "active": "✅ <b>#Activated</b>",
         "disabled": "❌ <b>#Disabled</b>",
@@ -135,7 +138,7 @@ def report_status_change(username: str, status: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_user_usage_reset(username: str, by: str, admin: Admin = None):
+def report_user_usage_reset(username: str, by: str, admin: Admin | None = None) -> None:
     text = f"""
 🔁 <b>#Reset</b>
 ➖➖➖➖➖➖➖➖➖
@@ -147,7 +150,7 @@ def report_user_usage_reset(username: str, by: str, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_user_data_reset_by_next(user: User, admin: Admin = None):
+def report_user_data_reset_by_next(user: UserResponse | DBUser, admin: Admin | None = None) -> None:
     text = """
 🔁 <b>#AutoReset</b>
 ➖➖➖➖➖➖➖➖➖
@@ -163,7 +166,7 @@ def report_user_data_reset_by_next(user: User, admin: Admin = None):
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_user_subscription_revoked(username: str, by: str, admin: Admin = None):
+def report_user_subscription_revoked(username: str, by: str, admin: Admin | None = None) -> None:
     text = f"""
 🔁 <b>#Revoked</b>
 ➖➖➖➖➖➖➖➖➖
@@ -175,7 +178,7 @@ def report_user_subscription_revoked(username: str, by: str, admin: Admin = None
     return report(chat_id=admin.telegram_id if admin and admin.telegram_id else None, text=text)
 
 
-def report_login(username: str, password: str, client_ip: str, status: str):
+def report_login(username: str, password: str, client_ip: str, status: str) -> None:
     text = f"""
 🔐 <b>#Login</b>
 ➖➖➖➖➖➖➖➖➖

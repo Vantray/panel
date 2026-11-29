@@ -2,6 +2,7 @@ import contextlib
 import logging
 import os
 import ssl
+from typing import Any, Literal
 
 import click
 import uvicorn
@@ -12,7 +13,7 @@ from app import app, logger  # noqa: F401 -- `app` is referenced by string in uv
 from app.config import settings
 
 
-def validate_cert_and_key(cert_file_path, key_file_path, ca_type):
+def validate_cert_and_key(cert_file_path: str, key_file_path: str, ca_type: Literal["public", "private"]) -> None:
     if ca_type == "private":
         logger.warning(f"""
 {click.style("IMPORTANT!", blink=True, bold=True, fg="yellow")}
@@ -50,7 +51,7 @@ if __name__ == "__main__":
     # Do NOT change workers count for now
     # multi-workers support isn't implemented yet for APScheduler and XRay module
 
-    bind_args = {}
+    bind_args: dict[str, Any] = {}
     if settings.uvicorn_ssl_ca_type not in ["public", "private"]:
         settings.uvicorn_ssl_ca_type = "public"
 

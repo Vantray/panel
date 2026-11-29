@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
@@ -18,7 +19,10 @@ from app.models.user import (
 )
 from app.utils import report, responses
 
-router = APIRouter(tags=["User"], prefix="/api", responses={401: responses._401})
+if TYPE_CHECKING:
+    from app.db.models import User as DBUser
+
+router: APIRouter = APIRouter(tags=["User"], prefix="/api", responses={401: responses._401})
 
 
 @router.post("/user", response_model=UserResponse, responses={400: responses._400, 409: responses._409})
@@ -27,7 +31,7 @@ def add_user(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> UserResponse:
     """
     Add a new user
 
@@ -61,13 +65,15 @@ def add_user(
 
     bg.add_task(xray.operations.add_user, dbuser=dbuser)
     user = UserResponse.model_validate(dbuser)
-    report.user_created(user=user, user_id=dbuser.id, by=admin, user_admin=dbuser.admin)
+    report.user_created(
+        user=user, user_id=dbuser.id, by=admin, user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None
+    )
     logger.info(f'New user "{dbuser.username}" added')
     return user
 
 
 @router.get("/user/{username}", response_model=UserResponse, responses={403: responses._403, 404: responses._404})
-def get_user(dbuser: UserResponse = Depends(get_validated_user)):
+def get_user(dbuser: DBUser = Depends(get_validated_user)) -> Any:
     """Get user information"""
     return dbuser
 
@@ -81,9 +87,9 @@ def modify_user(
     modified_user: UserModify,
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
-    dbuser: UsersResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> UserResponse:
     """
     Modify an existing user
 
@@ -122,7 +128,12 @@ def modify_user(
     else:
         bg.add_task(xray.operations.remove_user, dbuser=dbuser)
 
-    bg.add_task(report.user_updated, user=user, user_admin=dbuser.admin, by=admin)
+    bg.add_task(
+        report.user_updated,
+        user=user,
+        user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None,
+        by=admin,
+    )
 
     logger.info(f'User "{user.username}" modified')
 
@@ -132,7 +143,7 @@ def modify_user(
             username=user.username,
             status=user.status,
             user=user,
-            user_admin=dbuser.admin,
+            user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None,
             by=admin,
         )
         logger.info(f'User "{dbuser.username}" status changed from {old_status} to {user.status}')
@@ -144,14 +155,19 @@ def modify_user(
 def remove_user(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
-    dbuser: UserResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> dict[str, str]:
     """Remove a user"""
     crud.remove_user(db, dbuser)
     bg.add_task(xray.operations.remove_user, dbuser=dbuser)
 
-    bg.add_task(report.user_deleted, username=dbuser.username, user_admin=Admin.model_validate(dbuser.admin), by=admin)
+    bg.add_task(
+        report.user_deleted,
+        username=dbuser.username,
+        user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None,
+        by=admin,
+    )
 
     logger.info(f'User "{dbuser.username}" deleted')
     return {"detail": "User successfully deleted"}
@@ -163,16 +179,21 @@ def remove_user(
 def reset_user_data_usage(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
-    dbuser: UserResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> Any:
     """Reset user data usage"""
     dbuser = crud.reset_user_data_usage(db=db, dbuser=dbuser)
     if dbuser.status in [UserStatus.active, UserStatus.on_hold]:
         bg.add_task(xray.operations.add_user, dbuser=dbuser)
 
     user = UserResponse.model_validate(dbuser)
-    bg.add_task(report.user_data_usage_reset, user=user, user_admin=dbuser.admin, by=admin)
+    bg.add_task(
+        report.user_data_usage_reset,
+        user=user,
+        user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None,
+        by=admin,
+    )
 
     logger.info(f'User "{dbuser.username}"\'s usage was reset')
     return dbuser
@@ -184,16 +205,21 @@ def reset_user_data_usage(
 def revoke_user_subscription(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
-    dbuser: UserResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> UserResponse:
     """Revoke users subscription (Subscription link and proxies)"""
     dbuser = crud.revoke_user_sub(db=db, dbuser=dbuser)
 
     if dbuser.status in [UserStatus.active, UserStatus.on_hold]:
         bg.add_task(xray.operations.update_user, dbuser=dbuser)
     user = UserResponse.model_validate(dbuser)
-    bg.add_task(report.user_subscription_revoked, user=user, user_admin=dbuser.admin, by=admin)
+    bg.add_task(
+        report.user_subscription_revoked,
+        user=user,
+        user_admin=Admin.model_validate(dbuser.admin) if dbuser.admin else None,
+        by=admin,
+    )
 
     logger.info(f'User "{dbuser.username}" subscription revoked')
 
@@ -204,23 +230,24 @@ def revoke_user_subscription(
     "/users", response_model=UsersResponse, responses={400: responses._400, 403: responses._403, 404: responses._404}
 )
 def get_users(
-    offset: int = None,
-    limit: int = None,
-    username: list[str] = Query(None),
+    offset: int | None = None,
+    limit: int | None = None,
+    username: list[str] | None = Query(None),
     search: str | None = None,
     owner: list[str] | None = Query(None, alias="admin"),
-    status: UserStatus = None,
-    sort: str = None,
+    status: UserStatus | None = None,
+    sort: str | None = None,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> Any:
     """Get all users"""
+    sort_options: list[Any] | None = None
     if sort is not None:
         opts = sort.strip(",").split(",")
-        sort = []
+        sort_options = []
         for opt in opts:
             try:
-                sort.append(crud.UsersSortingOptions[opt])
+                sort_options.append(crud.UsersSortingOptions[opt])
             except KeyError:
                 raise HTTPException(status_code=400, detail=f'"{opt}" is not a valid sort option')
 
@@ -231,7 +258,7 @@ def get_users(
         search=search,
         usernames=username,
         status=status,
-        sort=sort,
+        sort=sort_options,
         admins=owner if admin.is_sudo else [admin.username],
         return_with_count=True,
     )
@@ -240,7 +267,9 @@ def get_users(
 
 
 @router.post("/users/reset", responses={403: responses._403, 404: responses._404})
-def reset_users_data_usage(db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)):
+def reset_users_data_usage(
+    db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)
+) -> dict[str, str]:
     """Reset all users data usage"""
     dbadmin = crud.get_admin(db, admin.username)
     crud.reset_all_users_data_usage(db=db, admin=dbadmin)
@@ -256,15 +285,15 @@ def reset_users_data_usage(db: Session = Depends(get_db), admin: Admin = Depends
     "/user/{username}/usage", response_model=UserUsagesResponse, responses={403: responses._403, 404: responses._404}
 )
 def get_user_usage(
-    dbuser: UserResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     start: str = "",
     end: str = "",
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get users usage"""
-    start, end = validate_dates(start, end)
+    start_dt, end_dt = validate_dates(start, end)
 
-    usages = crud.get_user_usages(db, dbuser, start, end)
+    usages = crud.get_user_usages(db, dbuser, start_dt, end_dt)
 
     return {"usages": usages, "username": dbuser.username}
 
@@ -275,29 +304,29 @@ def get_user_usage(
 def active_next_plan(
     bg: BackgroundTasks,
     db: Session = Depends(get_db),
-    dbuser: UserResponse = Depends(get_validated_user),
-):
+    dbuser: DBUser = Depends(get_validated_user),
+) -> Any:
     """Reset user by next plan"""
-    dbuser = crud.reset_user_by_next(db=db, dbuser=dbuser)
+    updated_user = crud.reset_user_by_next(db=db, dbuser=dbuser)
 
-    if dbuser is None or dbuser.next_plan is None:
+    if updated_user is None or updated_user.next_plan is None:
         raise HTTPException(
             status_code=404,
             detail="User doesn't have next plan",
         )
 
-    if dbuser.status in [UserStatus.active, UserStatus.on_hold]:
-        bg.add_task(xray.operations.add_user, dbuser=dbuser)
+    if updated_user.status in [UserStatus.active, UserStatus.on_hold]:
+        bg.add_task(xray.operations.add_user, dbuser=updated_user)
 
-    user = UserResponse.model_validate(dbuser)
+    user = UserResponse.model_validate(updated_user)
     bg.add_task(
         report.user_data_reset_by_next,
         user=user,
-        user_admin=dbuser.admin,
+        user_admin=Admin.model_validate(updated_user.admin) if updated_user.admin else None,
     )
 
-    logger.info(f'User "{dbuser.username}"\'s usage was reset by next plan')
-    return dbuser
+    logger.info(f'User "{updated_user.username}"\'s usage was reset by next plan')
+    return updated_user
 
 
 @router.get("/users/usage", response_model=UsersUsagesResponse)
@@ -307,11 +336,13 @@ def get_users_usage(
     db: Session = Depends(get_db),
     owner: list[str] | None = Query(None, alias="admin"),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> dict[str, Any]:
     """Get all users usage"""
-    start, end = validate_dates(start, end)
+    start_dt, end_dt = validate_dates(start, end)
 
-    usages = crud.get_all_users_usages(db=db, start=start, end=end, admin=owner if admin.is_sudo else [admin.username])
+    usages = crud.get_all_users_usages(
+        db=db, start=start_dt, end=end_dt, admin=owner if admin.is_sudo else [admin.username]
+    )
 
     return {"usages": usages}
 
@@ -319,10 +350,10 @@ def get_users_usage(
 @router.put("/user/{username}/set-owner", response_model=UserResponse)
 def set_owner(
     admin_username: str,
-    dbuser: UserResponse = Depends(get_validated_user),
+    dbuser: DBUser = Depends(get_validated_user),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> UserResponse:
     """Set a new owner (admin) for a user."""
     new_admin = crud.get_admin(db, username=admin_username)
     if not new_admin:
@@ -333,7 +364,7 @@ def set_owner(
 
     logger.info(f'{user.username}"owner successfully set to{admin.username}')
 
-    return user
+    return user  # response_model coerces the DB user to UserResponse
 
 
 @router.get("/users/expired", response_model=list[str])
@@ -342,7 +373,7 @@ def get_expired_users(
     expired_before: datetime | None = Query(None, examples=["2024-01-31T23:59:59"]),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> list[str]:
     """
     Get users who have expired within the specified date range.
 
@@ -352,9 +383,9 @@ def get_expired_users(
     - If both are omitted, returns all expired users
     """
 
-    expired_after, expired_before = validate_dates(expired_after, expired_before)
+    start, end = validate_dates(expired_after, expired_before)
 
-    expired_users = get_expired_users_list(db, admin, expired_after, expired_before)
+    expired_users = get_expired_users_list(db, admin, start, end)
     return [u.username for u in expired_users]
 
 
@@ -365,7 +396,7 @@ def delete_expired_users(
     expired_before: datetime | None = Query(None, examples=["2024-01-31T23:59:59"]),
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
-):
+) -> list[str]:
     """
     Delete users who have expired within the specified date range.
 
@@ -373,9 +404,9 @@ def delete_expired_users(
     - **expired_before** UTC datetime (optional)
     - At least one of expired_after or expired_before must be provided
     """
-    expired_after, expired_before = validate_dates(expired_after, expired_before)
+    start, end = validate_dates(expired_after, expired_before)
 
-    expired_users = get_expired_users_list(db, admin, expired_after, expired_before)
+    expired_users = get_expired_users_list(db, admin, start, end)
     removed_users = [u.username for u in expired_users]
 
     if not removed_users:
@@ -388,7 +419,9 @@ def delete_expired_users(
         bg.add_task(
             report.user_deleted,
             username=removed_user,
-            user_admin=next((u.admin for u in expired_users if u.username == removed_user), None),
+            user_admin=next(
+                (Admin.model_validate(u.admin) for u in expired_users if u.admin and u.username == removed_user), None
+            ),
             by=admin,
         )
 

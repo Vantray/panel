@@ -4,6 +4,7 @@ from datetime import timedelta
 from functools import cache
 from hashlib import sha256
 from math import ceil
+from typing import Any
 
 import jwt
 
@@ -12,14 +13,14 @@ from app.utils.helpers import utcfromtimestamp, utcnow
 
 
 @cache
-def get_secret_key():
+def get_secret_key() -> str:
     from app.db import GetDB, get_jwt_secret_key
 
     with GetDB() as db:
         return get_jwt_secret_key(db)
 
 
-def create_admin_token(username: str, is_sudo=False) -> str:
+def create_admin_token(username: str, is_sudo: bool = False) -> str:
     data = {"sub": username, "access": "sudo" if is_sudo else "admin", "iat": utcnow()}
     if settings.jwt_access_token_expire_minutes > 0:
         expire = utcnow() + timedelta(minutes=settings.jwt_access_token_expire_minutes)
@@ -28,13 +29,13 @@ def create_admin_token(username: str, is_sudo=False) -> str:
     return encoded_jwt
 
 
-def get_admin_payload(token: str) -> dict | None:
+def get_admin_payload(token: str) -> dict[str, Any] | None:
     try:
         payload = jwt.decode(token, get_secret_key(), algorithms=["HS256"])
-        username: str = payload.get("sub")
-        access: str = payload.get("access")
+        username = payload.get("sub")
+        access = payload.get("access")
         if not username or access not in ("admin", "sudo"):
-            return
+            return None
         try:
             created_at = utcfromtimestamp(payload["iat"])
         except KeyError:
@@ -42,7 +43,7 @@ def get_admin_payload(token: str) -> dict | None:
 
         return {"username": username, "is_sudo": access == "sudo", "created_at": created_at}
     except jwt.exceptions.PyJWTError:
-        return
+        return None
 
 
 def create_subscription_token(username: str) -> str:
@@ -55,17 +56,17 @@ def create_subscription_token(username: str) -> str:
     return data_final
 
 
-def get_subscription_payload(token: str) -> dict | None:
+def get_subscription_payload(token: str) -> dict[str, Any] | None:
     try:
         if len(token) < 15:
-            return
+            return None
 
         if token.startswith("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."):
             payload = jwt.decode(token, get_secret_key(), algorithms=["HS256"])
             if payload.get("access") == "subscription":
                 return {"username": payload["sub"], "created_at": utcfromtimestamp(payload["iat"])}
             else:
-                return
+                return None
         else:
             u_token = token[:-10]
             u_signature = token[-10:]
@@ -77,7 +78,7 @@ def get_subscription_payload(token: str) -> dict | None:
                 )
                 u_token_dec_str = u_token_dec.decode("utf-8")
             except Exception:
-                return
+                return None
             u_token_resign = b64encode(
                 sha256((u_token + get_secret_key()).encode("utf-8")).digest(), altchars=b"-_"
             ).decode("utf-8")[:10]
@@ -86,6 +87,6 @@ def get_subscription_payload(token: str) -> dict | None:
                 u_created_at = int(u_token_dec_str.split(",")[1])
                 return {"username": u_username, "created_at": utcfromtimestamp(u_created_at)}
             else:
-                return
+                return None
     except jwt.exceptions.PyJWTError:
-        return
+        return None

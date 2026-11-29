@@ -6,6 +6,7 @@ from typing import Any
 import typer
 from rich.console import Console
 from rich.table import Table
+from sqlalchemy.orm import Session
 
 from app.db import crud
 from app.db.models import User
@@ -13,7 +14,7 @@ from app.db.models import User
 rich_console = Console()
 PASSWORD_ENVIRON_NAME = "VANTRAY_ADMIN_PASSWORD"
 
-FLAGS: dict[str, tuple] = {
+FLAGS: dict[str, tuple[str, ...]] = {
     "username": ("--username", "-u"),
     "search": ("--search", "-s"),
     "admin": ("--admin", "--owner"),
@@ -29,39 +30,40 @@ FLAGS: dict[str, tuple] = {
 }
 
 
-def success(text: str, auto_exit: bool = True):
+def success(text: str, auto_exit: bool = True) -> None:
     typer.echo(typer.style(text, fg=typer.colors.GREEN))
     if auto_exit:
         raise typer.Exit(0)
 
 
-def error(text: str, auto_exit: bool = True):
+def error(text: str, auto_exit: bool = True) -> None:
     typer.echo(typer.style(text, fg=typer.colors.RED), err=True)
     if auto_exit:
         raise typer.Exit(-1)
 
 
-def paginate(text: str):
+def paginate(text: str) -> None:
     pydoc.pager(text)
 
 
-def get_user(db, username: str) -> User:
-    user: User | None = crud.get_user(db=db, username=username)
+def get_user(db: Session, username: str) -> User:
+    user = crud.get_user(db=db, username=username)
     if not user:
         error(f'User "{username}" not found!')
 
+    assert user  # error() exits the CLI when the user is not found
     return user
 
 
-def print_table(table: Table, rows: Iterable[Iterable[Any]], console: Console | None = None):
+def print_table(table: Table, rows: Iterable[Iterable[Any]], console: Console | None = None) -> None:
     for row in rows:
         table.add_row(*row)
 
     (console or rich_console).print(table)
 
 
-def readable_datetime(date_time: datetime | int | None, include_date: bool = True, include_time: bool = True):
-    def get_datetime_format():
+def readable_datetime(date_time: datetime | int | None, include_date: bool = True, include_time: bool = True) -> str:
+    def get_datetime_format() -> str:
         dt_format = ""
         if include_date:
             dt_format += "%d %B %Y"
@@ -78,8 +80,9 @@ def readable_datetime(date_time: datetime | int | None, include_date: bool = Tru
     return date_time.strftime(get_datetime_format()) if date_time else "-"
 
 
-def raise_if_falsy[T](obj: T, message: str) -> T:
+def raise_if_falsy[T](obj: T | None, message: str) -> T:
     if not obj:
         error(text=message, auto_exit=True)
 
+    assert obj is not None  # error() exits the CLI above
     return obj

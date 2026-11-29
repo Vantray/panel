@@ -13,6 +13,7 @@ from app.db import (
     start_user_expire,
     update_user_status,
 )
+from app.models.admin import Admin
 from app.models.user import ReminderType, UserResponse, UserStatus
 from app.utils import report
 from app.utils.helpers import calculate_expiration_days, calculate_usage_percent, utcnow
@@ -45,15 +46,20 @@ def add_notification_reminders(db: Session, user: User, now: datetime | None = N
                 break
 
 
-def reset_user_by_next_report(db: Session, user: User):
-    user = reset_user_by_next(db, user)
+def reset_user_by_next_report(db: Session, user: User) -> None:
+    updated_user = reset_user_by_next(db, user)
+    if updated_user is None:  # unreachable: review() only calls this when next_plan exists
+        return
 
-    xray.operations.update_user(user)
+    xray.operations.update_user(updated_user)
 
-    report.user_data_reset_by_next(user=UserResponse.model_validate(user), user_admin=user.admin)
+    report.user_data_reset_by_next(
+        user=UserResponse.model_validate(updated_user),
+        user_admin=Admin.model_validate(user.admin) if user.admin else None,
+    )
 
 
-def review():
+def review() -> None:
     now = utcnow()
     now_ts = now.timestamp()
     with GetDB() as db:
@@ -79,7 +85,10 @@ def review():
             update_user_status(db, user, status)
 
             report.status_change(
-                username=user.username, status=status, user=UserResponse.model_validate(user), user_admin=user.admin
+                username=user.username,
+                status=status,
+                user=UserResponse.model_validate(user),
+                user_admin=Admin.model_validate(user.admin) if user.admin else None,
             )
 
             logger.info(f'User "{user.username}" status changed to {status}')
@@ -105,7 +114,10 @@ def review():
             start_user_expire(db, user)
 
             report.status_change(
-                username=user.username, status=status, user=UserResponse.model_validate(user), user_admin=user.admin
+                username=user.username,
+                status=status,
+                user=UserResponse.model_validate(user),
+                user_admin=Admin.model_validate(user.admin) if user.admin else None,
             )
 
             logger.info(f'User "{user.username}" status changed to {status}')

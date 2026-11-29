@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app import xray
@@ -51,8 +53,8 @@ class UserTemplateResponse(UserTemplate):
 
     @field_validator("inbounds", mode="before")
     @classmethod
-    def validate_inbounds(cls, v):
-        final = {}
+    def validate_inbounds(cls, v: Any) -> dict[ProxyTypes, list[str]]:
+        final: dict[Any, list[str]] = {}
         inbound_tags = [i.tag for i in v]
         for protocol, inbounds in xray.config.inbounds_by_protocol.items():
             for inbound in inbounds:

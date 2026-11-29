@@ -4,7 +4,9 @@ import re
 import subprocess
 import threading
 from collections import deque
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
@@ -15,28 +17,29 @@ from app.xray.config import XRayConfig
 
 
 class XRayCore:
-    def __init__(self, executable_path: str = "/usr/bin/xray", assets_path: str = "/usr/share/xray"):
+    def __init__(self, executable_path: str = "/usr/bin/xray", assets_path: str = "/usr/share/xray") -> None:
         self.executable_path = executable_path
         self.assets_path = assets_path
 
         self.version = self.get_version()
-        self.process = None
+        self.process: subprocess.Popen[str] | None = None
         self.restarting = False
 
-        self._logs_buffer = deque(maxlen=100)
-        self._temp_log_buffers = {}
-        self._on_start_funcs = []
-        self._on_stop_funcs = []
+        self._logs_buffer: deque[str] = deque(maxlen=100)
+        self._temp_log_buffers: dict[int, deque[str]] = {}
+        self._on_start_funcs: list[Callable[..., Any]] = []
+        self._on_stop_funcs: list[Callable[..., Any]] = []
         self._env = {"XRAY_LOCATION_ASSET": assets_path}
 
         atexit.register(lambda: self.stop() if self.started else None)
 
-    def get_version(self):
+    def get_version(self) -> str | None:
         cmd = [self.executable_path, "version"]
         output = subprocess.check_output(cmd, stderr=subprocess.STDOUT).decode("utf-8")
         m = re.match(r"^Xray (\d+\.\d+\.\d+)", output)
         if m:
             return m.groups()[0]
+        return None
 
     def get_x25519(self, private_key: str | None = None) -> dict[str, str]:
         if private_key:
@@ -73,17 +76,18 @@ class XRayCore:
             private_key += "=" * padding
 
         private_bytes = base64.urlsafe_b64decode(private_key)
-        private_key = X25519PrivateKey.from_private_bytes(private_bytes)
+        key = X25519PrivateKey.from_private_bytes(private_bytes)
 
-        public_bytes = private_key.public_key().public_bytes(
+        public_bytes = key.public_key().public_bytes(
             encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
         )
         return base64.urlsafe_b64encode(public_bytes).rstrip(b"=").decode()
 
-    def __capture_process_logs(self):
-        def capture_and_debug_log():
+    def __capture_process_logs(self) -> None:
+        def capture_and_debug_log() -> None:
             while self.process:
-                output = self.process.stdout.readline()
+                process = self.process
+                output = process.stdout.readline() if process.stdout else None
                 if output:
                     output = output.strip()
                     self._logs_buffer.append(output)
@@ -94,9 +98,10 @@ class XRayCore:
                 elif not self.process or self.process.poll() is not None:
                     break
 
-        def capture_only():
+        def capture_only() -> None:
             while self.process:
-                output = self.process.stdout.readline()
+                process = self.process
+                output = process.stdout.readline() if process.stdout else None
                 if output:
                     output = output.strip()
                     self._logs_buffer.append(output)
@@ -112,8 +117,8 @@ class XRayCore:
             threading.Thread(target=capture_only).start()
 
     @contextmanager
-    def get_logs(self):
-        buf = deque(self._logs_buffer, maxlen=100)
+    def get_logs(self) -> Iterator[deque[str]]:
+        buf: deque[str] = deque(self._logs_buffer, maxlen=100)
         buf_id = id(buf)
         try:
             self._temp_log_buffers[buf_id] = buf
@@ -123,13 +128,13 @@ class XRayCore:
             del buf
 
     @property
-    def started(self):
+    def started(self) -> bool:
         if not self.process:
             return False
 
         return self.process.poll() is None
 
-    def start(self, config: XRayConfig):
+    def start(self, config: XRayConfig) -> None:
         if self.started is True:
             raise RuntimeError("Xray is started already")
 
@@ -145,9 +150,11 @@ class XRayCore:
             stdout=subprocess.PIPE,
             universal_newlines=True,
         )
-        self.process.stdin.write(config.to_json())
-        self.process.stdin.flush()
-        self.process.stdin.close()
+        process = self.process
+        assert process and process.stdin  # set by Popen above
+        process.stdin.write(config.to_json())
+        process.stdin.flush()
+        process.stdin.close()
         logger.warning(f"Xray core {self.version} started")
 
         self.__capture_process_logs()
@@ -156,11 +163,12 @@ class XRayCore:
         for func in self._on_start_funcs:
             threading.Thread(target=func).start()
 
-    def stop(self):
+    def stop(self) -> None:
         if not self.started:
             return
 
-        self.process.terminate()
+        if self.process:
+            self.process.terminate()
         self.process = None
         logger.warning("Xray core stopped")
 
@@ -168,7 +176,7 @@ class XRayCore:
         for func in self._on_stop_funcs:
             threading.Thread(target=func).start()
 
-    def restart(self, config: XRayConfig):
+    def restart(self, config: XRayConfig) -> None:
         if self.restarting is True:
             return
 
@@ -180,10 +188,10 @@ class XRayCore:
         finally:
             self.restarting = False
 
-    def on_start(self, func: callable):
+    def on_start(self, func: Callable[..., Any]) -> Callable[..., Any]:
         self._on_start_funcs.append(func)
         return func
 
-    def on_stop(self, func: callable):
+    def on_stop(self, func: Callable[..., Any]) -> Callable[..., Any]:
         self._on_stop_funcs.append(func)
         return func

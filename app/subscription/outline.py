@@ -1,21 +1,22 @@
 import json
+from typing import Any
 
 
 class OutlineConfiguration:
-    def __init__(self):
-        self.config = {}
+    def __init__(self) -> None:
+        self.config: dict[str, Any] = {}
 
-    def add_directly(self, data: dict):
+    def add_directly(self, data: dict[str, Any]) -> None:
         self.config.update(data)
 
-    def render(self, reverse=False):
+    def render(self, reverse: bool = False) -> str:
         if reverse:
             items = list(self.config.items())
             items.reverse()
             self.config = dict(items)
         return json.dumps(self.config, indent=0)
 
-    def make_outbound(self, remark: str, address: str, port: int, password: str, method: str):
+    def make_outbound(self, remark: str, address: str, port: int, password: str, method: str) -> dict[str, Any]:
         config = {
             "method": method,
             "password": password,
@@ -25,7 +26,7 @@ class OutlineConfiguration:
         }
         return config
 
-    def add(self, remark: str, address: str, inbound: dict, settings: dict):
+    def add(self, remark: str, address: str, inbound: dict[str, Any], settings: dict[str, Any]) -> None:
         if inbound["protocol"] != "shadowsocks":
             return
 

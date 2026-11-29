@@ -1,13 +1,15 @@
 import importlib.util
+from importlib.util import module_from_spec
 from os.path import dirname
 from threading import Thread
+from typing import Any
 
 from telebot import TeleBot, apihelper
 
 from app import app, on_startup
 from app.config import settings
 
-bot = None
+bot: Any = None
 if settings.telegram_api_token:
     apihelper.proxy = {"http": settings.telegram_proxy_url, "https": settings.telegram_proxy_url}
     bot = TeleBot(settings.telegram_api_token)
@@ -16,12 +18,13 @@ handler_names = ["admin", "report", "user"]
 
 
 @on_startup
-def start_bot():
+def start_bot() -> None:
     if bot:
         handler_dir = dirname(__file__) + "/handlers/"
         for name in handler_names:
             spec = importlib.util.spec_from_file_location(name, f"{handler_dir}{name}.py")
-            spec.loader.exec_module(importlib.util.module_from_spec(spec))
+            assert spec and spec.loader  # file-based specs always have both
+            spec.loader.exec_module(module_from_spec(spec))
 
         from app.telegram import utils  # setup custom handlers
 

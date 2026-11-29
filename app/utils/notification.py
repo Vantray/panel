@@ -8,8 +8,6 @@ from app.models.admin import Admin
 from app.models.user import UserResponse
 from app.utils.helpers import utcnow
 
-queue = deque()
-
 
 class Notification(BaseModel):
     class Type(str, Enum):
@@ -30,6 +28,9 @@ class Notification(BaseModel):
     enqueued_at: float = utcnow().timestamp()
     send_at: float = utcnow().timestamp()
     tries: int = 0
+
+
+queue: deque[Notification] = deque()
 
 
 class UserNotification(Notification):
@@ -105,6 +106,6 @@ class UserSubscriptionRevoked(UserNotification):
     user: UserResponse
 
 
-def notify(message: type[Notification]) -> None:
+def notify(message: Notification) -> None:
     if settings.webhook_address:
         queue.append(message)

@@ -4,6 +4,7 @@ import secrets
 import socket
 import time
 from dataclasses import dataclass
+from typing import cast
 
 import psutil
 import requests
@@ -25,7 +26,7 @@ class CPUStat:
 
 
 def cpu_usage() -> CPUStat:
-    return CPUStat(cores=psutil.cpu_count(), percent=psutil.cpu_percent())
+    return CPUStat(cores=cast(int, psutil.cpu_count()), percent=psutil.cpu_percent())
 
 
 def memory_usage() -> MemoryStat:
@@ -35,7 +36,7 @@ def memory_usage() -> MemoryStat:
 
 @dataclass
 class RealtimeBandwidth:
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         io = psutil.net_io_counters()
         self.bytes_recv = io.bytes_recv
         self.bytes_sent = io.bytes_sent
@@ -49,11 +50,12 @@ class RealtimeBandwidth:
     incoming_packets: int
     outgoing_packets: int
 
-    bytes_recv: int = None
-    bytes_sent: int = None
-    packets_recv: int = None
-    packets_sent: int = None
-    last_perf_counter: float = None
+    # defaults are placeholders only: __post_init__ fills real values at instantiation
+    bytes_recv: int = 0
+    bytes_sent: int = 0
+    packets_recv: int = 0
+    packets_sent: int = 0
+    last_perf_counter: float = 0.0
 
 
 @dataclass
@@ -113,7 +115,7 @@ def check_port(port: int) -> bool:
         s.close()
 
 
-def get_public_ip():
+def get_public_ip() -> str:
     try:
         resp = requests.get("http://api4.ipify.org/", timeout=5).text.strip()
         if ipaddress.IPv4Address(resp).is_global:
@@ -141,7 +143,7 @@ def get_public_ip():
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.connect(("8.8.8.8", 80))
-        resp = sock.getsockname()[0]
+        resp = cast(str, sock.getsockname()[0])
         if ipaddress.IPv4Address(resp).is_global:
             return resp
     except OSError, IndexError:
@@ -152,7 +154,7 @@ def get_public_ip():
     return "127.0.0.1"
 
 
-def get_public_ipv6():
+def get_public_ipv6() -> str:
     try:
         resp = requests.get("http://api6.ipify.org/", timeout=5).text.strip()
         if ipaddress.IPv6Address(resp).is_global:
@@ -170,7 +172,7 @@ def get_public_ipv6():
     return "[::1]"
 
 
-def readable_size(size_bytes):
+def readable_size(size_bytes: int | float) -> str:
     if size_bytes <= 0:
         return "0 B"
     size_name = ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")

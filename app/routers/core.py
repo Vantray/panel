@@ -1,6 +1,7 @@
 import asyncio
 import json
 import time
+from typing import Any
 
 import json5
 from fastapi import APIRouter, Depends, HTTPException, WebSocket
@@ -14,11 +15,11 @@ from app.models.core import CoreStats
 from app.utils import responses
 from app.xray import XRayConfig
 
-router = APIRouter(tags=["Core"], prefix="/api", responses={401: responses._401})
+router: APIRouter = APIRouter(tags=["Core"], prefix="/api", responses={401: responses._401})
 
 
 @router.websocket("/core/logs")
-async def core_logs(websocket: WebSocket, db: Session = Depends(get_db)):
+async def core_logs(websocket: WebSocket, db: Session = Depends(get_db)) -> None:
     token = websocket.query_params.get("token") or websocket.headers.get("Authorization", "").removeprefix("Bearer ")
     admin = Admin.get_admin(token, db)
     if not admin:
@@ -27,7 +28,7 @@ async def core_logs(websocket: WebSocket, db: Session = Depends(get_db)):
     if not admin.is_sudo:
         return await websocket.close(reason="You're not allowed", code=4403)
 
-    interval = websocket.query_params.get("interval")
+    interval: str | float | None = websocket.query_params.get("interval")
     if interval:
         try:
             interval = float(interval)
@@ -39,7 +40,7 @@ async def core_logs(websocket: WebSocket, db: Session = Depends(get_db)):
     await websocket.accept()
 
     cache = ""
-    last_sent_ts = 0
+    last_sent_ts = 0.0
     with xray.core.get_logs() as logs:
         while True:
             if interval and time.time() - last_sent_ts >= interval and cache:
@@ -72,7 +73,7 @@ async def core_logs(websocket: WebSocket, db: Session = Depends(get_db)):
 
 
 @router.get("/core", response_model=CoreStats)
-def get_core_stats(admin: Admin = Depends(Admin.get_current)):
+def get_core_stats(admin: Admin = Depends(Admin.get_current)) -> CoreStats:
     """Retrieve core statistics such as version and uptime."""
     return CoreStats(
         version=xray.core.version,
@@ -82,7 +83,7 @@ def get_core_stats(admin: Admin = Depends(Admin.get_current)):
 
 
 @router.post("/core/restart", responses={403: responses._403})
-def restart_core(admin: Admin = Depends(Admin.check_sudo_admin)):
+def restart_core(admin: Admin = Depends(Admin.check_sudo_admin)) -> dict[str, Any]:
     """Restart the core and all connected nodes."""
     startup_config = xray.config.include_db_users()
     xray.core.restart(startup_config)
@@ -95,16 +96,16 @@ def restart_core(admin: Admin = Depends(Admin.check_sudo_admin)):
 
 
 @router.get("/core/config", responses={403: responses._403})
-def get_core_config(admin: Admin = Depends(Admin.check_sudo_admin)) -> dict:
+def get_core_config(admin: Admin = Depends(Admin.check_sudo_admin)) -> dict[str, Any]:
     """Get the current core configuration."""
     with open(settings.xray_json) as f:
-        config = json5.loads(f.read())
+        config: dict[str, Any] = json5.loads(f.read())
 
     return config
 
 
 @router.put("/core/config", responses={403: responses._403})
-def modify_core_config(payload: dict, admin: Admin = Depends(Admin.check_sudo_admin)) -> dict:
+def modify_core_config(payload: dict[str, Any], admin: Admin = Depends(Admin.check_sudo_admin)) -> dict[str, Any]:
     """Modify the core configuration and restart the core."""
     try:
         config = XRayConfig(payload, api_port=xray.config.api_port)

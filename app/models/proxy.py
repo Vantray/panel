@@ -1,6 +1,7 @@
 import json
 import re
 from enum import Enum
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -31,7 +32,7 @@ class ProxyTypes(str, Enum):
     Shadowsocks = "shadowsocks"
 
     @property
-    def account_model(self):
+    def account_model(self) -> Any:
         if self == self.VMess:
             return VMessAccount
         if self == self.VLESS:
@@ -42,7 +43,7 @@ class ProxyTypes(str, Enum):
             return ShadowsocksAccount
 
     @property
-    def settings_model(self):
+    def settings_model(self) -> type[ProxySettings]:
         if self == self.VMess:
             return VMessSettings
         if self == self.VLESS:
@@ -52,22 +53,24 @@ class ProxyTypes(str, Enum):
         if self == self.Shadowsocks:
             return ShadowsocksSettings
 
+        raise ValueError(f"Unknown proxy type: {self}")  # unreachable for valid enum members
+
 
 class ProxySettings(BaseModel, use_enum_values=True):
     @classmethod
-    def from_dict(cls, proxy_type: ProxyTypes, _dict: dict):
+    def from_dict(cls, proxy_type: ProxyTypes, _dict: dict[str, Any]) -> ProxySettings:
         return ProxyTypes(proxy_type).settings_model.model_validate(_dict)
 
-    def dict(self, *, no_obj=False, **kwargs):
+    def dict(self, *, no_obj: bool = False, **kwargs: Any) -> dict[str, Any]:
         if no_obj:
-            return json.loads(self.json())
+            return cast(dict[str, Any], json.loads(self.json()))
         return super().dict(**kwargs)
 
 
 class VMessSettings(ProxySettings):
     id: UUID = Field(default_factory=uuid4)
 
-    def revoke(self):
+    def revoke(self) -> None:
         self.id = uuid4()
 
 
@@ -75,14 +78,14 @@ class VLESSSettings(ProxySettings):
     id: UUID = Field(default_factory=uuid4)
     flow: XTLSFlows = XTLSFlows.NONE
 
-    def revoke(self):
+    def revoke(self) -> None:
         self.id = uuid4()
 
 
 class TrojanSettings(ProxySettings):
     password: str = Field(default_factory=random_password)
 
-    def revoke(self):
+    def revoke(self) -> None:
         self.password = random_password()
 
 
@@ -90,7 +93,7 @@ class ShadowsocksSettings(ProxySettings):
     password: str = Field(default_factory=random_password)
     method: ShadowsocksMethods = ShadowsocksMethods.CHACHA20_POLY1305
 
-    def revoke(self):
+    def revoke(self) -> None:
         self.password = random_password()
 
 
@@ -132,8 +135,8 @@ ProxyHostFingerprint = Enum(
 )
 
 
-class FormatVariables(dict):
-    def __missing__(self, key):
+class FormatVariables(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
         return key.join("{}")
 
 
@@ -157,7 +160,7 @@ class ProxyHost(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     @field_validator("remark", mode="after")
-    def validate_remark(cls, v):
+    def validate_remark(cls, v: str) -> str:
         try:
             v.format_map(FormatVariables())
         except ValueError:
@@ -166,7 +169,7 @@ class ProxyHost(BaseModel):
         return v
 
     @field_validator("address", mode="after")
-    def validate_address(cls, v):
+    def validate_address(cls, v: str) -> str:
         try:
             v.format_map(FormatVariables())
         except ValueError:
@@ -176,14 +179,14 @@ class ProxyHost(BaseModel):
 
     @field_validator("fragment_setting", check_fields=False)
     @classmethod
-    def validate_fragment(cls, v):
+    def validate_fragment(cls, v: str | None) -> str | None:
         if v and not FRAGMENT_PATTERN.match(v):
             raise ValueError("Fragment setting must be like this: length,interval,packet (10-100,100-200,tlshello).")
         return v
 
     @field_validator("noise_setting", check_fields=False)
     @classmethod
-    def validate_noise(cls, v):
+    def validate_noise(cls, v: str | None) -> str | None:
         if v:
             if not NOISE_PATTERN.match(v):
                 raise ValueError("Noise setting must be like this: packet,delay (rand:10-20,100-200).")

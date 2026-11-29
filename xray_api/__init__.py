@@ -8,8 +8,4 @@ class XRay(Proxyman, Stats):
     pass
 
 
-__all__ = [
-    "XRay",
-    "exceptions",
-    "types"
-]
+__all__ = ["XRay", "exceptions", "types"]

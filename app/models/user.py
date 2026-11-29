@@ -2,8 +2,9 @@ import re
 import secrets
 from datetime import datetime
 from enum import Enum
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from app import xray
 from app.config import settings
@@ -66,14 +67,14 @@ class User(BaseModel):
     sub_last_user_agent: str | None = Field(None)
     online_at: datetime | None = Field(None)
     on_hold_expire_duration: int | None = Field(None)
-    on_hold_timeout: datetime | None | None = Field(None)
+    on_hold_timeout: datetime | None = Field(None)
 
     auto_delete_in_days: int | None = Field(None)
 
     next_plan: NextPlanModel | None = Field(None)
 
     @field_validator("data_limit", mode="before")
-    def cast_to_int(cls, v):
+    def cast_to_int(cls, v: Any) -> Any:
         if v is None:  # Allow None values
             return v
         if isinstance(v, float):  # Allow float to int conversion
@@ -83,14 +84,14 @@ class User(BaseModel):
         raise ValueError("data_limit must be an integer or a float, not a string")  # Reject strings
 
     @field_validator("proxies", mode="before")
-    def validate_proxies(cls, v, values, **kwargs):
+    def validate_proxies(cls, v: Any, values: ValidationInfo, **kwargs: Any) -> dict[ProxyTypes, ProxySettings]:
         if not v:
             raise ValueError("Each user needs at least one proxy")
         return {proxy_type: ProxySettings.from_dict(proxy_type, v.get(proxy_type, {})) for proxy_type in v}
 
     @field_validator("username", check_fields=False)
     @classmethod
-    def validate_username(cls, v):
+    def validate_username(cls, v: str) -> str:
         if not USERNAME_REGEXP.match(v):
             raise ValueError(
                 "Username only can be 3 to 32 characters and contain a-z, 0-9, and underscores in between."
@@ -99,13 +100,13 @@ class User(BaseModel):
 
     @field_validator("note", check_fields=False)
     @classmethod
-    def validate_note(cls, v):
+    def validate_note(cls, v: str | None) -> str | None:
         if v and len(v) > 500:
             raise ValueError("User's note can be a maximum of 500 character")
         return v
 
     @field_validator("on_hold_expire_duration", "on_hold_timeout", mode="before")
-    def validate_timeout(cls, v, values):
+    def validate_timeout(cls, v: Any, values: ValidationInfo) -> Any:
         # Check if expire is 0 or None and timeout is not 0 or None
         if v in (0, None):
             return None
@@ -114,7 +115,7 @@ class User(BaseModel):
 
 class UserCreate(User):
     username: str
-    status: UserStatusCreate = None
+    status: UserStatusCreate | None = None
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -140,8 +141,8 @@ class UserCreate(User):
     )
 
     @property
-    def excluded_inbounds(self):
-        excluded = {}
+    def excluded_inbounds(self) -> dict[ProxyTypes, list[str]]:
+        excluded: dict[ProxyTypes, list[str]] = {}
         for proxy_type in self.proxies:
             excluded[proxy_type] = []
             for inbound in xray.config.inbounds_by_protocol.get(proxy_type, []):
@@ -151,7 +152,7 @@ class UserCreate(User):
         return excluded
 
     @field_validator("inbounds", mode="before")
-    def validate_inbounds(cls, inbounds, values, **kwargs):
+    def validate_inbounds(cls, inbounds: Any, values: ValidationInfo, **kwargs: Any) -> Any:
         proxies = values.data.get("proxies", [])
 
         # delete inbounds that are for protocols not activated
@@ -177,7 +178,7 @@ class UserCreate(User):
         return inbounds
 
     @field_validator("status", mode="before")
-    def validate_status(cls, status, values):
+    def validate_status(cls, status: Any, values: ValidationInfo) -> Any:
         on_hold_expire = values.data.get("on_hold_expire_duration")
         expire = values.data.get("expire")
         if status == UserStatusCreate.on_hold:
@@ -189,8 +190,9 @@ class UserCreate(User):
 
 
 class UserModify(User):
-    status: UserStatusModify = None
-    data_limit_reset_strategy: UserDataLimitResetStrategy = None
+    status: UserStatusModify | None = None
+    # pydantic intentionally widens this field to Optional for partial updates
+    data_limit_reset_strategy: UserDataLimitResetStrategy | None = None  # type: ignore[assignment]
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -215,8 +217,8 @@ class UserModify(User):
     )
 
     @property
-    def excluded_inbounds(self):
-        excluded = {}
+    def excluded_inbounds(self) -> dict[ProxyTypes, list[str]]:
+        excluded: dict[ProxyTypes, list[str]] = {}
         for proxy_type in self.inbounds:
             excluded[proxy_type] = []
             for inbound in xray.config.inbounds_by_protocol.get(proxy_type, []):
@@ -226,7 +228,7 @@ class UserModify(User):
         return excluded
 
     @field_validator("inbounds", mode="before")
-    def validate_inbounds(cls, inbounds, values, **kwargs):
+    def validate_inbounds(cls, inbounds: Any, values: ValidationInfo, **kwargs: Any) -> Any:
         # check with inbounds, "proxies" is optional on modifying
         # so inbounds particularly can be modified
         if inbounds:
@@ -241,11 +243,11 @@ class UserModify(User):
         return inbounds
 
     @field_validator("proxies", mode="before")
-    def validate_proxies(cls, v):
+    def validate_proxies(cls, v: Any, values: ValidationInfo, **kwargs: Any) -> dict[ProxyTypes, ProxySettings]:
         return {proxy_type: ProxySettings.from_dict(proxy_type, v.get(proxy_type, {})) for proxy_type in v}
 
     @field_validator("status", mode="before")
-    def validate_status(cls, status, values):
+    def validate_status(cls, status: Any, values: ValidationInfo) -> Any:
         on_hold_expire = values.data.get("on_hold_expire_duration")
         expire = values.data.get("expire")
         if status == UserStatusCreate.on_hold:
@@ -264,14 +266,14 @@ class UserResponse(User):
     created_at: datetime
     links: list[str] = []
     subscription_url: str = ""
-    proxies: dict
+    proxies: dict[Any, Any]
     excluded_inbounds: dict[ProxyTypes, list[str]] = {}
 
     admin: Admin | None = None
     model_config = ConfigDict(from_attributes=True)
 
     @model_validator(mode="after")
-    def validate_links(self):
+    def validate_links(self) -> Self:
         if not self.links:
             self.links = generate_v2ray_links(
                 self.proxies,
@@ -282,7 +284,7 @@ class UserResponse(User):
         return self
 
     @model_validator(mode="after")
-    def validate_subscription_url(self):
+    def validate_subscription_url(self) -> Self:
         if not self.subscription_url:
             salt = secrets.token_hex(8)
             url_prefix = (settings.xray_subscription_url_prefix).replace("*", salt)
@@ -291,13 +293,13 @@ class UserResponse(User):
         return self
 
     @field_validator("proxies", mode="before")
-    def validate_proxies(cls, v, values, **kwargs):
+    def validate_proxies(cls, v: Any, values: ValidationInfo, **kwargs: Any) -> dict[ProxyTypes, ProxySettings]:
         if isinstance(v, list):
             v = {p.type: p.settings for p in v}
         return super().validate_proxies(v, values, **kwargs)
 
     @field_validator("used_traffic", "lifetime_used_traffic", mode="before")
-    def cast_to_int(cls, v):
+    def cast_to_int(cls, v: Any) -> Any:
         if v is None:  # Allow None values
             return v
         if isinstance(v, float):  # Allow float to int conversion
@@ -309,9 +311,10 @@ class UserResponse(User):
 
 class SubscriptionUserResponse(UserResponse):
     admin: Admin | None = Field(default=None, exclude=True)
-    excluded_inbounds: dict[ProxyTypes, list[str]] | None = Field(None, exclude=True)
+    # pydantic intentionally narrows these to Optional for serialization; mypy sees a wider override
+    excluded_inbounds: dict[ProxyTypes, list[str]] | None = Field(None, exclude=True)  # type: ignore[assignment]
     note: str | None = Field(None, exclude=True)
-    inbounds: dict[ProxyTypes, list[str]] | None = Field(None, exclude=True)
+    inbounds: dict[ProxyTypes, list[str]] | None = Field(None, exclude=True)  # type: ignore[assignment]
     auto_delete_in_days: int | None = Field(None, exclude=True)
     model_config = ConfigDict(from_attributes=True)
 
@@ -327,7 +330,7 @@ class UserUsageResponse(BaseModel):
     used_traffic: int
 
     @field_validator("used_traffic", mode="before")
-    def cast_to_int(cls, v):
+    def cast_to_int(cls, v: Any) -> Any:
         if v is None:  # Allow None values
             return v
         if isinstance(v, float):  # Allow float to int conversion

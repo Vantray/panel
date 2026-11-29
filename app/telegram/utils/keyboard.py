@@ -1,6 +1,7 @@
+from collections.abc import Iterator
 from datetime import datetime as dt
 from itertools import islice
-from typing import Literal
+from typing import Any, Literal, cast
 
 from telebot import types  # noqa
 
@@ -8,7 +9,7 @@ from app import xray
 from app.utils.system import readable_size
 
 
-def chunk_dict(data: dict, size: int = 2):
+def chunk_dict(data: dict[Any, Any], size: int = 2) -> Iterator[dict[Any, Any]]:
     it = iter(data)
     for _i in range(0, len(data), size):
         yield {k: data[k] for k in islice(it, size)}
@@ -16,7 +17,7 @@ def chunk_dict(data: dict, size: int = 2):
 
 class BotKeyboard:
     @staticmethod
-    def main_menu():
+    def main_menu() -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(text="🔁 System Info", callback_data="system"),
@@ -35,7 +36,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def edit_all_menu():
+    def edit_all_menu() -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(text="🗑 Delete Expired", callback_data="delete_expired"),
@@ -53,7 +54,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def inbounds_menu(action, inbounds):
+    def inbounds_menu(action: str, inbounds: Any) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         for inbound in inbounds:
             keyboard.add(types.InlineKeyboardButton(text=inbound, callback_data=f"confirm_{action}:{inbound}"))
@@ -61,7 +62,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def templates_menu(templates: dict[str, int], username: str = None):
+    def templates_menu(templates: dict[str, int], username: str | None = None) -> Any:
         keyboard = types.InlineKeyboardMarkup()
 
         for chunk in chunk_dict(templates):
@@ -81,7 +82,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def random_username(template_id: str = ""):
+    def random_username(template_id: str | int = "") -> Any:
         keyboard = types.InlineKeyboardMarkup()
 
         keyboard.add(types.InlineKeyboardButton(text="🔡 Random Username", callback_data=f"random:{template_id}"))
@@ -89,7 +90,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def user_menu(user_info, with_back: bool = True, page: int = 1):
+    def user_menu(user_info: dict[str, Any], with_back: bool = True, page: int = 1) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
@@ -115,7 +116,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def user_status_select():
+    def user_status_select() -> Any:
         keyboard = types.InlineKeyboardMarkup()
 
         keyboard.add(
@@ -126,7 +127,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def show_links(username: str):
+    def show_links(username: str) -> Any:
         keyboard = types.InlineKeyboardMarkup()
 
         keyboard.add(
@@ -137,14 +138,14 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def subscription_page(sub_url: str):
+    def subscription_page(sub_url: str) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         if sub_url[:4] == "http":
             keyboard.add(types.InlineKeyboardButton(text="🚀 Subscription Page", url=sub_url))
         return keyboard
 
     @staticmethod
-    def confirm_action(action: str, username: str = None):
+    def confirm_action(action: str | int | float, username: str | int | float | None = None) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(text="Yes", callback_data=f"confirm:{action}:{username}"),
@@ -153,7 +154,7 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def charge_add_or_reset(username: str, template_id: int):
+    def charge_add_or_reset(username: str, template_id: int) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(
             types.InlineKeyboardButton(
@@ -165,19 +166,19 @@ class BotKeyboard:
         return keyboard
 
     @staticmethod
-    def inline_cancel_action(callback_data: str = "cancel"):
+    def inline_cancel_action(callback_data: str = "cancel") -> Any:
         keyboard = types.InlineKeyboardMarkup()
         keyboard.add(types.InlineKeyboardButton(text="🔙 Cancel", callback_data=callback_data))
         return keyboard
 
     @staticmethod
-    def user_list(users: list, page: int, total_pages: int):
+    def user_list(users: list[Any], page: int, total_pages: int) -> Any:
         keyboard = types.InlineKeyboardMarkup()
         if len(users) >= 2:
-            users = [users[i : i + 2] for i in range(0, len(users), 2)]
+            user_rows = [users[i : i + 2] for i in range(0, len(users), 2)]
         else:
-            users = [users]
-        for user in users:
+            user_rows = [users]
+        for user in user_rows:
             row = []
             for p in user:
                 status = {"active": "✅", "expired": "🕰", "limited": "📵", "disabled": "❌", "on_hold": "🔌"}
@@ -198,14 +199,14 @@ class BotKeyboard:
 
     @staticmethod
     def select_protocols(
-        selected_protocols: dict[str, list[str]],
+        selected_protocols: dict[Any, list[str]],
         action: Literal["edit", "create", "create_from_template"],
-        username: str = None,
-        data_limit: float = None,
-        expire_date: dt = None,
-        expire_on_hold_duration: int = None,
-        expire_on_hold_timeout: dt = None,
-    ):
+        username: str | None = None,
+        data_limit: float | None = None,
+        expire_date: dt | int | None = None,
+        expire_on_hold_duration: int | None = None,
+        expire_on_hold_timeout: dt | None = None,
+    ) -> Any:
         keyboard = types.InlineKeyboardMarkup()
 
         if action == "edit":
@@ -246,7 +247,7 @@ class BotKeyboard:
                 keyboard.add(types.InlineKeyboardButton(text="📅 Expire Date:", callback_data="help_edit"))
                 keyboard.add(
                     types.InlineKeyboardButton(
-                        text=f"{expire_date.strftime('%Y-%m-%d') if expire_date else 'Never'}",
+                        text=f"{cast(dt, expire_date).strftime('%Y-%m-%d') if expire_date else 'Never'}",
                         callback_data="help_edit",
                     ),
                     types.InlineKeyboardButton(text="✏️ Edit", callback_data=f"edit_user:{username}:expire"),

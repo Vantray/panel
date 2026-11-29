@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
@@ -28,7 +30,7 @@ class Admin(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     @field_validator("users_usage", mode="before")
-    def cast_to_int(cls, v):
+    def cast_to_int(cls, v: Any) -> Any:
         if v is None:  # Allow None values
             return v
         if isinstance(v, float):  # Allow float to int conversion
@@ -38,28 +40,29 @@ class Admin(BaseModel):
         raise ValueError("must be an integer or a float, not a string")  # Reject strings
 
     @classmethod
-    def get_admin(cls, token: str, db: Session):
+    def get_admin(cls, token: str, db: Session) -> Admin | None:
         payload = get_admin_payload(token)
         if not payload:
-            return
+            return None
 
         if payload["username"] in settings.sudoers and payload["is_sudo"] is True:
             return cls(username=payload["username"], is_sudo=True)
 
         dbadmin = crud.get_admin(db, payload["username"])
         if not dbadmin:
-            return
+            return None
 
+        created_at = payload.get("created_at")
         if dbadmin.password_reset_at:
-            if not payload.get("created_at"):
-                return
-            if dbadmin.password_reset_at > payload.get("created_at"):
-                return
+            if not created_at:
+                return None
+            if dbadmin.password_reset_at > created_at:
+                return None
 
         return cls.model_validate(dbadmin)
 
     @classmethod
-    def get_current(cls, db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)):
+    def get_current(cls, db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> Admin:
         admin = cls.get_admin(token, db)
         if not admin:
             raise HTTPException(
@@ -70,7 +73,7 @@ class Admin(BaseModel):
         return admin
 
     @classmethod
-    def check_sudo_admin(cls, db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)):
+    def check_sudo_admin(cls, db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> Admin:
         admin = cls.get_admin(token, db)
         if not admin:
             raise HTTPException(
@@ -89,12 +92,12 @@ class AdminCreate(Admin):
     discord_webhook: str | None = None
 
     @property
-    def hashed_password(self):
+    def hashed_password(self) -> str:
         return pwd_context.hash(self.password)
 
     @field_validator("discord_webhook")
     @classmethod
-    def validate_discord_webhook(cls, value):
+    def validate_discord_webhook(cls, value: str | None) -> str | None:
         if value and not value.startswith("https://discord.com"):
             raise ValueError("Discord webhook must start with 'https://discord.com'")
         return value
@@ -107,13 +110,14 @@ class AdminModify(BaseModel):
     discord_webhook: str | None = None
 
     @property
-    def hashed_password(self):
+    def hashed_password(self) -> str | None:
         if self.password:
             return pwd_context.hash(self.password)
+        return None
 
     @field_validator("discord_webhook")
     @classmethod
-    def validate_discord_webhook(cls, value):
+    def validate_discord_webhook(cls, value: str | None) -> str | None:
         if value and not value.startswith("https://discord.com"):
             raise ValueError("Discord webhook must start with 'https://discord.com'")
         return value
@@ -127,10 +131,10 @@ class AdminInDB(Admin):
     username: str
     hashed_password: str
 
-    def verify_password(self, plain_password):
+    def verify_password(self, plain_password: str | bytes) -> bool:
         return pwd_context.verify(plain_password, self.hashed_password)
 
-    def verify_and_update_password(self, plain_password):
+    def verify_and_update_password(self, plain_password: str | bytes) -> tuple[bool, str | None]:
         """Verify the password and return (valid, updated_hash).
 
         updated_hash is set when the stored hash uses a legacy scheme (e.g. bcrypt)

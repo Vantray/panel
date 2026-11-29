@@ -1,24 +1,27 @@
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 import requests
 from telebot.formatting import escape_html
 
 from app import logger
 from app.config import settings
-from app.db.models import User
 from app.models.admin import Admin
-from app.models.user import UserDataLimitResetStrategy
+from app.models.user import UserDataLimitResetStrategy, UserResponse
 from app.utils.system import readable_size
 
+if TYPE_CHECKING:
+    from app.db.models import User as DBUser
 
-def send_webhooks(json_data, admin_webhook: str | None = None):
+
+def send_webhooks(json_data: dict[str, Any], admin_webhook: str | None = None) -> None:
     if settings.discord_webhook_url:
         send_webhook(json_data=json_data, webhook=settings.discord_webhook_url)
     if admin_webhook:
         send_webhook(json_data=json_data, webhook=admin_webhook)
 
 
-def send_webhook(json_data, webhook):
+def send_webhook(json_data: dict[str, Any], webhook: str) -> None:
     result = requests.post(webhook, json=json_data)
 
     try:
@@ -29,7 +32,7 @@ def send_webhook(json_data, webhook):
         logger.debug(f"Discord payload delivered successfully, code {result.status_code}.")
 
 
-def report_status_change(username: str, status: str, admin: Admin | None = None):
+def report_status_change(username: str, status: str, admin: Admin | None = None) -> None:
     _status = {
         "active": "**:white_check_mark: Activated**",
         "disabled": "**:x: Disabled**",
@@ -60,17 +63,17 @@ def report_status_change(username: str, status: str, admin: Admin | None = None)
 def report_new_user(
     username: str,
     by: str,
-    expire_date: int,
-    data_limit: int,
-    proxies: list,
+    expire_date: int | None,
+    data_limit: int | None,
+    proxies: dict[Any, Any] | list[Any],
     has_next_plan: bool,
     data_limit_reset_strategy: UserDataLimitResetStrategy,
-    admin: Admin = None,
-):
+    admin: Admin | None = None,
+) -> None:
 
-    data_limit = readable_size(data_limit) if data_limit else "Unlimited"
-    expire_date = datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never"
-    proxies = "" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies])
+    data_limit_str = readable_size(data_limit) if data_limit else "Unlimited"
+    expire_date_str = datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never"
+    proxies_str = "" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies])
 
     reportNewUser = {
         "content": "",
@@ -79,9 +82,9 @@ def report_new_user(
                 "title": ":new: Created",
                 "description": f"""
                 **Username:** {username}
-**Traffic Limit:** {data_limit}
-**Expire Date:** {expire_date}
-**Proxies:** {proxies}
+**Traffic Limit:** {data_limit_str}
+**Expire Date:** {expire_date_str}
+**Proxies:** {proxies_str}
 **Data Limit Reset Strategy:**{data_limit_reset_strategy}
 **Has Next Plan:**{has_next_plan}""",
                 "footer": {"text": f"Belongs To: {admin.username if admin else None}\nBy: {by}"},
@@ -96,17 +99,17 @@ def report_new_user(
 
 def report_user_modification(
     username: str,
-    expire_date: int,
-    data_limit: int,
-    proxies: list,
+    expire_date: int | None,
+    data_limit: int | None,
+    proxies: dict[Any, Any] | list[Any],
     by: str,
     has_next_plan: bool,
     data_limit_reset_strategy: UserDataLimitResetStrategy,
-    admin: Admin = None,
-):
-    data_limit = readable_size(data_limit) if data_limit else "Unlimited"
-    expire_date = datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never"
-    proxies = "" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies])
+    admin: Admin | None = None,
+) -> None:
+    data_limit_str = readable_size(data_limit) if data_limit else "Unlimited"
+    expire_date_str = datetime.fromtimestamp(expire_date).strftime("%H:%M:%S %Y-%m-%d") if expire_date else "Never"
+    proxies_str = "" if not proxies else ", ".join([escape_html(proxy) for proxy in proxies])
 
     reportUserModification = {
         "content": "",
@@ -115,9 +118,9 @@ def report_user_modification(
                 "title": ":pencil2: Modified",
                 "description": f"""
                 **Username:** {username}
-                **Traffic Limit:** {data_limit}
-                **Expire Date:** {expire_date}
-                **Proxies:** {proxies}
+                **Traffic Limit:** {data_limit_str}
+                **Expire Date:** {expire_date_str}
+                **Proxies:** {proxies_str}
                 **Data Limit Reset Strategy:**{data_limit_reset_strategy}
                 **Has Next Plan:**{has_next_plan}""",
                 "footer": {"text": f"Belongs To: {admin.username if admin else None}\nBy: {by}"},
@@ -130,7 +133,7 @@ def report_user_modification(
     )
 
 
-def report_user_deletion(username: str, by: str, admin: Admin = None):
+def report_user_deletion(username: str, by: str, admin: Admin | None = None) -> None:
     userDeletion = {
         "content": "",
         "embeds": [
@@ -147,7 +150,7 @@ def report_user_deletion(username: str, by: str, admin: Admin = None):
     )
 
 
-def report_user_usage_reset(username: str, by: str, admin: Admin = None):
+def report_user_usage_reset(username: str, by: str, admin: Admin | None = None) -> None:
     userUsageReset = {
         "content": "",
         "embeds": [
@@ -164,7 +167,7 @@ def report_user_usage_reset(username: str, by: str, admin: Admin = None):
     )
 
 
-def report_user_data_reset_by_next(user: User, admin: Admin = None):
+def report_user_data_reset_by_next(user: UserResponse | DBUser, admin: Admin | None = None) -> None:
     userUsageReset = {
         "content": "",
         "embeds": [
@@ -184,7 +187,7 @@ def report_user_data_reset_by_next(user: User, admin: Admin = None):
     )
 
 
-def report_user_subscription_revoked(username: str, by: str, admin: Admin = None):
+def report_user_subscription_revoked(username: str, by: str, admin: Admin | None = None) -> None:
     subscriptionRevoked = {
         "content": "",
         "embeds": [
@@ -201,7 +204,7 @@ def report_user_subscription_revoked(username: str, by: str, admin: Admin = None
     )
 
 
-def report_login(username: str, password: str, client_ip: str, status: str):
+def report_login(username: str, password: str, client_ip: str, status: str) -> None:
     login = {
         "content": "",
         "embeds": [

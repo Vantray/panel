@@ -3,6 +3,7 @@ import copy
 import json
 import urllib.parse as urlparse
 from random import choice
+from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
@@ -15,20 +16,20 @@ from app.utils.helpers import UUIDEncoder
 
 
 class V2rayShareLink(str):
-    def __init__(self):
-        self.links = []
+    def __init__(self) -> None:
+        self.links: list[str] = []
 
-    def add_link(self, link):
+    def add_link(self, link: str) -> None:
         self.links.append(link)
 
-    def render(self, reverse=False):
+    def render(self, reverse: bool = False) -> list[str]:
         if settings.external_config:
             self.links.append(settings.external_config)
         if reverse:
             self.links.reverse()
         return self.links
 
-    def add(self, remark: str, address: str, inbound: dict, settings: dict):
+    def add(self, remark: str, address: str, inbound: dict[str, Any], settings: dict[str, Any]) -> None:
         net = inbound["network"]
         multi_mode = inbound.get("multiMode", False)
         old_path: str = inbound["path"]
@@ -159,19 +160,19 @@ class V2rayShareLink(str):
         address: str,
         port: int,
         id: str | UUID,
-        host="",
-        net="tcp",
-        path="",
-        type="",
-        tls="none",
-        sni="",
-        fp="",
-        alpn="",
-        pbk="",
-        sid="",
-        spx="",
-        ais="",
-        fs="",
+        host: str = "",
+        net: str = "tcp",
+        path: str = "",
+        type: str = "",
+        tls: str = "none",
+        sni: str = "",
+        fp: str = "",
+        alpn: str = "",
+        pbk: str = "",
+        sid: str = "",
+        spx: str = "",
+        ais: str = "",
+        fs: str = "",
         multiMode: bool = False,
         sc_max_each_post_bytes: int = 1000000,
         sc_max_concurrent_posts: int = 100,
@@ -181,12 +182,12 @@ class V2rayShareLink(str):
         noGRPCHeader: bool = False,
         heartbeatPeriod: int = 0,
         keepAlivePeriod: int = 0,
-        xmux: dict | None = None,
-    ):
+        xmux: dict[str, Any] | None = None,
+    ) -> str:
         if xmux is None:
             xmux = {}
 
-        payload = {
+        payload: dict[str, Any] = {
             "add": address,
             "aid": "0",
             "host": host,
@@ -255,20 +256,20 @@ class V2rayShareLink(str):
         address: str,
         port: int,
         id: str | UUID,
-        net="ws",
-        path="",
-        host="",
-        type="",
-        flow="",
-        tls="none",
-        sni="",
-        fp="",
-        alpn="",
-        pbk="",
-        sid="",
-        spx="",
-        ais="",
-        fs="",
+        net: str = "ws",
+        path: str = "",
+        host: str = "",
+        type: str = "",
+        flow: str = "",
+        tls: str = "none",
+        sni: str = "",
+        fp: str = "",
+        alpn: str = "",
+        pbk: str = "",
+        sid: str = "",
+        spx: str = "",
+        ais: str = "",
+        fs: str = "",
         multiMode: bool = False,
         sc_max_each_post_bytes: int = 1000000,
         sc_max_concurrent_posts: int = 100,
@@ -278,12 +279,12 @@ class V2rayShareLink(str):
         noGRPCHeader: bool = False,
         heartbeatPeriod: int = 0,
         keepAlivePeriod: int = 0,
-        xmux: dict | None = None,
-    ):
+        xmux: dict[str, Any] | None = None,
+    ) -> str:
         if xmux is None:
             xmux = {}
 
-        payload = {"security": tls, "type": net, "headerType": type}
+        payload: dict[str, Any] = {"security": tls, "type": net, "headerType": type}
         if flow and (tls in ("tls", "reality") and net in ("tcp", "raw", "kcp") and type != "http"):
             payload["flow"] = flow
 
@@ -357,20 +358,20 @@ class V2rayShareLink(str):
         address: str,
         port: int,
         password: str,
-        net="tcp",
-        path="",
-        host="",
-        type="",
-        flow="",
-        tls="none",
-        sni="",
-        fp="",
-        alpn="",
-        pbk="",
-        sid="",
-        spx="",
-        ais="",
-        fs="",
+        net: str = "tcp",
+        path: str = "",
+        host: str = "",
+        type: str = "",
+        flow: str = "",
+        tls: str = "none",
+        sni: str = "",
+        fp: str = "",
+        alpn: str = "",
+        pbk: str = "",
+        sid: str = "",
+        spx: str = "",
+        ais: str = "",
+        fs: str = "",
         multiMode: bool = False,
         sc_max_each_post_bytes: int = 1000000,
         sc_max_concurrent_posts: int = 100,
@@ -380,12 +381,12 @@ class V2rayShareLink(str):
         noGRPCHeader: bool = False,
         heartbeatPeriod: int = 0,
         keepAlivePeriod: int = 0,
-        xmux: dict | None = None,
-    ):
+        xmux: dict[str, Any] | None = None,
+    ) -> str:
         if xmux is None:
             xmux = {}
 
-        payload = {"security": tls, "type": net, "headerType": type}
+        payload: dict[str, Any] = {"security": tls, "type": net, "headerType": type}
         if flow and (tls in ("tls", "reality") and net in ("tcp", "raw", "kcp") and type != "http"):
             payload["flow"] = flow
 
@@ -457,7 +458,7 @@ class V2rayShareLink(str):
         )
 
     @classmethod
-    def shadowsocks(cls, remark: str, address: str, port: int, password: str, method: str):
+    def shadowsocks(cls, remark: str, address: str, port: int, password: str, method: str) -> str:
         return (
             "ss://"
             + base64.b64encode(f"{method}:{password}".encode()).decode()
@@ -466,46 +467,51 @@ class V2rayShareLink(str):
 
 
 class V2rayJsonConfig(str):
-    def __init__(self):
-        self.config = []
+    def __init__(self) -> None:
+        self.config: list[dict[str, Any]] = []
         self.template = render_template(settings.v2ray_subscription_template)
         self.mux_template = render_template(settings.mux_template)
-        user_agent_data = json.loads(render_template(settings.user_agent_template))
+        user_agent_data: dict[str, Any] = json.loads(render_template(settings.user_agent_template))
 
         if "list" in user_agent_data and isinstance(user_agent_data["list"], list):
-            self.user_agent_list = user_agent_data["list"]
+            self.user_agent_list: list[Any] = user_agent_data["list"]
         else:
             self.user_agent_list = []
 
-        grpc_user_agent_data = json.loads(render_template(settings.grpc_user_agent_template))
+        grpc_user_agent_data: dict[str, Any] = json.loads(render_template(settings.grpc_user_agent_template))
 
         if "list" in grpc_user_agent_data and isinstance(grpc_user_agent_data["list"], list):
-            self.grpc_user_agent_data = grpc_user_agent_data["list"]
+            self.grpc_user_agent_data: list[Any] = grpc_user_agent_data["list"]
         else:
             self.grpc_user_agent_data = []
 
         try:
-            self.settings = json.loads(render_template(settings.v2ray_settings_template))
+            self.settings: dict[str, Any] = json.loads(render_template(settings.v2ray_settings_template))
         except TemplateNotFound:
             self.settings = {}
 
         del user_agent_data, grpc_user_agent_data
 
-    def add_config(self, remarks, outbounds):
-        json_template = json.loads(self.template)
+    def add_config(self, remarks: str, outbounds: list[dict[str, Any]]) -> None:
+        json_template: dict[str, Any] = json.loads(self.template)
         json_template["remarks"] = remarks
         json_template["outbounds"] = outbounds + json_template["outbounds"]
         self.config.append(json_template)
 
-    def render(self, reverse=False):
+    def render(self, reverse: bool = False) -> str:
         if reverse:
             self.config.reverse()
         return json.dumps(self.config, indent=4, cls=UUIDEncoder)
 
     @staticmethod
-    def tls_config(sni=None, fp=None, alpn=None, ais: bool = False) -> dict:
+    def tls_config(
+        sni: str | None = None,
+        fp: str | None = None,
+        alpn: str | list[str] | None = None,
+        ais: str | bool = False,
+    ) -> dict[str, Any]:
 
-        tlsSettings = {}
+        tlsSettings: dict[str, Any] = {}
         if sni is not None:
             tlsSettings["serverName"] = sni
 
@@ -521,9 +527,15 @@ class V2rayJsonConfig(str):
         return tlsSettings
 
     @staticmethod
-    def reality_config(sni=None, fp=None, pbk=None, sid=None, spx=None) -> dict:
+    def reality_config(
+        sni: str | None = None,
+        fp: str | None = None,
+        pbk: str | None = None,
+        sid: str | None = None,
+        spx: str | None = None,
+    ) -> dict[str, Any]:
 
-        realitySettings = {}
+        realitySettings: dict[str, Any] = {}
         if sni is not None:
             realitySettings["serverName"] = sni
         if fp:
@@ -542,8 +554,8 @@ class V2rayJsonConfig(str):
 
     def ws_config(
         self, path: str = "", host: str = "", random_user_agent: bool = False, heartbeatPeriod: int = 0
-    ) -> dict:
-        wsSettings = copy.deepcopy(self.settings.get("wsSettings", {}))
+    ) -> dict[str, Any]:
+        wsSettings: dict[str, Any] = copy.deepcopy(self.settings.get("wsSettings", {}))
 
         if "headers" not in wsSettings:
             wsSettings["headers"] = {}
@@ -558,8 +570,8 @@ class V2rayJsonConfig(str):
 
         return wsSettings
 
-    def httpupgrade_config(self, path: str = "", host: str = "", random_user_agent: bool = False) -> dict:
-        httpupgradeSettings = copy.deepcopy(self.settings.get("httpupgradeSettings", {}))
+    def httpupgrade_config(self, path: str = "", host: str = "", random_user_agent: bool = False) -> dict[str, Any]:
+        httpupgradeSettings: dict[str, Any] = copy.deepcopy(self.settings.get("httpupgradeSettings", {}))
 
         if "headers" not in httpupgradeSettings:
             httpupgradeSettings["headers"] = {}
@@ -581,15 +593,15 @@ class V2rayJsonConfig(str):
         sc_max_concurrent_posts: int = 100,
         sc_min_posts_interval_ms: int = 30,
         x_padding_bytes: str = "100-1000",
-        xmux: dict | None = None,
+        xmux: dict[str, Any] | None = None,
         mode: str = "auto",
         noGRPCHeader: bool = False,
         keepAlivePeriod: int = 0,
-    ) -> dict:
+    ) -> dict[str, Any]:
         if xmux is None:
             xmux = {}
 
-        config = copy.deepcopy(self.settings.get("splithttpSettings", {}))
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("splithttpSettings", {}))
 
         config["mode"] = mode
         if path:
@@ -613,8 +625,8 @@ class V2rayJsonConfig(str):
 
     def grpc_config(
         self, path: str = "", host: str = "", multiMode: bool = False, random_user_agent: bool = False
-    ) -> dict:
-        config = copy.deepcopy(
+    ) -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(
             self.settings.get(
                 "grpcSettings",
                 {
@@ -638,9 +650,11 @@ class V2rayJsonConfig(str):
 
         return config
 
-    def tcp_config(self, headers="none", path: str = "", host: str = "", random_user_agent: bool = False) -> dict:
+    def tcp_config(
+        self, headers: str = "none", path: str = "", host: str = "", random_user_agent: bool = False
+    ) -> dict[str, Any]:
         if headers == "http":
-            config = copy.deepcopy(
+            config: dict[str, Any] = copy.deepcopy(
                 self.settings.get(
                     "tcphttpSettings",
                     {
@@ -685,9 +699,11 @@ class V2rayJsonConfig(str):
 
         return config
 
-    def http_config(self, net="http", path: str = "", host: str = "", random_user_agent: bool = False) -> dict:
+    def http_config(
+        self, net: str = "http", path: str = "", host: str = "", random_user_agent: bool = False
+    ) -> dict[str, Any]:
         if net == "h2":
-            config = copy.deepcopy(self.settings.get("h2Settings", {"header": {}}))
+            config: dict[str, Any] = copy.deepcopy(self.settings.get("h2Settings", {"header": {}}))
         elif net == "h3":
             config = copy.deepcopy(self.settings.get("h3Settings", {"header": {}}))
         else:
@@ -705,8 +721,10 @@ class V2rayJsonConfig(str):
 
         return config
 
-    def quic_config(self, path=None, host=None, header=None) -> dict:
-        quicSettings = copy.deepcopy(
+    def quic_config(
+        self, path: str | None = None, host: str | None = None, header: str | None = None
+    ) -> dict[str, Any]:
+        quicSettings: dict[str, Any] = copy.deepcopy(
             self.settings.get("quicSettings", {"security": "none", "header": {"type": "none"}, "key": ""})
         )
         if "header" not in quicSettings:
@@ -721,8 +739,8 @@ class V2rayJsonConfig(str):
 
         return quicSettings
 
-    def kcp_config(self, seed=None, host=None, header=None) -> dict:
-        kcpSettings = copy.deepcopy(
+    def kcp_config(self, seed: str | None = None, host: str | None = None, header: str | None = None) -> dict[str, Any]:
+        kcpSettings: dict[str, Any] = copy.deepcopy(
             self.settings.get(
                 "kcpSettings",
                 {
@@ -751,10 +769,14 @@ class V2rayJsonConfig(str):
 
     @staticmethod
     def stream_setting_config(
-        network=None, security=None, network_setting=None, tls_settings=None, sockopt=None
-    ) -> dict:
+        network: str | None = None,
+        security: str | None = None,
+        network_setting: dict[str, Any] | None = None,
+        tls_settings: dict[str, Any] | None = None,
+        sockopt: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
 
-        streamSettings = {"network": network}
+        streamSettings: dict[str, Any] = {"network": network}
 
         if security and security != "none":
             streamSettings["security"] = security
@@ -769,7 +791,7 @@ class V2rayJsonConfig(str):
         return streamSettings
 
     @staticmethod
-    def vmess_config(address=None, port=None, id=None) -> dict:
+    def vmess_config(address: str | None = None, port: int | None = None, id: str | None = None) -> dict[str, Any]:
         return {
             "vnext": [
                 {
@@ -781,7 +803,9 @@ class V2rayJsonConfig(str):
         }
 
     @staticmethod
-    def vless_config(address=None, port=None, id=None, flow="") -> dict:
+    def vless_config(
+        address: str | None = None, port: int | None = None, id: str | None = None, flow: str | None = ""
+    ) -> dict[str, Any]:
         return {
             "vnext": [
                 {
@@ -802,7 +826,9 @@ class V2rayJsonConfig(str):
         }
 
     @staticmethod
-    def trojan_config(address=None, port=None, password=None) -> dict:
+    def trojan_config(
+        address: str | None = None, port: int | None = None, password: str | None = None
+    ) -> dict[str, Any]:
         return {
             "servers": [
                 {
@@ -815,7 +841,12 @@ class V2rayJsonConfig(str):
         }
 
     @staticmethod
-    def shadowsocks_config(address=None, port=None, password=None, method=None) -> dict:
+    def shadowsocks_config(
+        address: str | None = None,
+        port: int | None = None,
+        password: str | None = None,
+        method: str | None = None,
+    ) -> dict[str, Any]:
         return {
             "servers": [
                 {
@@ -830,14 +861,14 @@ class V2rayJsonConfig(str):
         }
 
     @staticmethod
-    def make_fragment(fragment: str) -> dict:
+    def make_fragment(fragment: str) -> dict[str, Any]:
         length, interval, packets = fragment.split(",")
         return {"packets": packets, "length": length, "interval": interval}
 
     @staticmethod
-    def make_noises(noises: str) -> list:
+    def make_noises(noises: str) -> list[dict[str, Any]]:
         sn = noises.split("&")
-        noises_settings = []
+        noises_settings: list[dict[str, Any]] = []
         for n in sn:
             try:
                 tp, delay = n.split(",")
@@ -849,8 +880,8 @@ class V2rayJsonConfig(str):
         return noises_settings
 
     @staticmethod
-    def make_dialer_outbound(fragment: str = "", noises: str = "") -> dict | None:
-        dialer_settings = {}
+    def make_dialer_outbound(fragment: str = "", noises: str = "") -> dict[str, Any] | None:
+        dialer_settings: dict[str, Any] = {}
         if fragment:
             dialer_settings["fragment"] = V2rayJsonConfig.make_fragment(fragment)
         if noises:
@@ -863,31 +894,31 @@ class V2rayJsonConfig(str):
 
     def make_stream_setting(
         self,
-        net="",
-        path="",
-        host="",
-        tls="",
-        sni="",
-        fp="",
-        alpn="",
-        pbk="",
-        sid="",
-        spx="",
-        headers="",
-        ais="",
-        dialer_proxy="",
+        net: str = "",
+        path: str = "",
+        host: str = "",
+        tls: str = "",
+        sni: str = "",
+        fp: str = "",
+        alpn: str | list[str] | None = "",
+        pbk: str = "",
+        sid: str = "",
+        spx: str = "",
+        headers: str = "",
+        ais: str | bool = "",
+        dialer_proxy: str = "",
         multiMode: bool = False,
         random_user_agent: bool = False,
         sc_max_each_post_bytes: int = 1000000,
         sc_max_concurrent_posts: int = 100,
         sc_min_posts_interval_ms: int = 30,
         x_padding_bytes: str = "100-1000",
-        xmux: dict | None = None,
+        xmux: dict[str, Any] | None = None,
         mode: str = "auto",
         noGRPCHeader: bool = False,
         heartbeatPeriod: int = 0,
         keepAlivePeriod: int = 0,
-    ) -> dict:
+    ) -> dict[str, Any]:
         if xmux is None:
             xmux = {}
 
@@ -944,7 +975,7 @@ class V2rayJsonConfig(str):
             network=net, security=tls, network_setting=network_setting, tls_settings=tls_settings, sockopt=sockopt
         )
 
-    def add(self, remark: str, address: str, inbound: dict, settings: dict):
+    def add(self, remark: str, address: str, inbound: dict[str, Any], settings: dict[str, Any]) -> None:
 
         net = inbound["network"]
         protocol = inbound["protocol"]
@@ -966,14 +997,14 @@ class V2rayJsonConfig(str):
             else:
                 path = get_grpc_gun(path)
 
-        outbound = {"tag": "proxy", "protocol": protocol}
+        outbound: dict[str, Any] = {"tag": "proxy", "protocol": protocol}
 
         if inbound["protocol"] == "vmess":
             outbound["settings"] = self.vmess_config(address=address, port=port, id=settings["id"])
 
         elif inbound["protocol"] == "vless":
             if net in ("tcp", "raw", "kcp") and headers != "http" and tls in ("tls", "reality"):
-                flow = settings.get("flow", "")
+                flow: str | None = settings.get("flow", "")
             else:
                 flow = None
 

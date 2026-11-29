@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Literal, cast
 
 import typer
 from rich.console import Console
@@ -19,7 +20,7 @@ class ConfigFormat(str, Enum):
 
 
 @app.command(name="get-link")
-def get_link(username: str = typer.Option(..., *utils.FLAGS["username"], prompt=True)):
+def get_link(username: str = typer.Option(..., *utils.FLAGS["username"], prompt=True)) -> None:
     """
     Prints the given user's subscription link.
 
@@ -39,7 +40,7 @@ def get_config(
         None, *utils.FLAGS["output_file"], help="Writes the generated config in the file if provided"
     ),
     as_base64: bool = typer.Option(False, "--base64", is_flag=True, help="Encodes output in base64 format if present"),
-):
+) -> None:
     """
     Generates a subscription config.
 
@@ -50,7 +51,14 @@ def get_config(
     """
     with GetDB() as db:
         user: UserResponse = UserResponse.model_validate(utils.get_user(db, username))
-        conf: str = generate_subscription(user=user, config_format=config_format.name, as_base64=as_base64)
+        conf: str = generate_subscription(
+            user=user,
+            config_format=cast(
+                "Literal['v2ray', 'clash-meta', 'clash', 'sing-box', 'outline', 'v2ray-json']", config_format.name
+            ),
+            as_base64=as_base64,
+            reverse=False,
+        )
 
         if output_file:
             with open(output_file, "w") as out_file:

@@ -1,12 +1,19 @@
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from fastapi import Depends, HTTPException
 
 from app.config import settings
 from app.db import Session, crud, get_db
 from app.models.admin import Admin, AdminInDB, AdminValidationResult
-from app.models.user import UserResponse, UserStatus
+from app.models.user import UserStatus
 from app.utils.jwt import get_subscription_payload
+
+if TYPE_CHECKING:
+    from app.db.models import Admin as DBAdmin
+    from app.db.models import Node as DBNode
+    from app.db.models import User as DBUser
+    from app.db.models import UserTemplate as DBUserTemplate
 
 
 def validate_admin(db: Session, username: str, password: str) -> AdminValidationResult | None:
@@ -26,7 +33,7 @@ def validate_admin(db: Session, username: str, password: str) -> AdminValidation
     return None
 
 
-def get_admin_by_username(username: str, db: Session = Depends(get_db)):
+def get_admin_by_username(username: str, db: Session = Depends(get_db)) -> DBAdmin:
     """Fetch an admin by username from the database."""
     dbadmin = crud.get_admin(db, username)
     if not dbadmin:
@@ -34,7 +41,7 @@ def get_admin_by_username(username: str, db: Session = Depends(get_db)):
     return dbadmin
 
 
-def get_dbnode(node_id: int, db: Session = Depends(get_db)):
+def get_dbnode(node_id: int, db: Session = Depends(get_db)) -> DBNode:
     """Fetch a node by its ID from the database, raising a 404 error if not found."""
     dbnode = crud.get_node_by_id(db, node_id)
     if not dbnode:
@@ -42,7 +49,7 @@ def get_dbnode(node_id: int, db: Session = Depends(get_db)):
     return dbnode
 
 
-def validate_dates(start: str | datetime | None, end: str | datetime | None) -> (datetime, datetime):
+def validate_dates(start: str | datetime | None, end: str | datetime | None) -> tuple[datetime, datetime]:
     """Validate if start and end dates are correct and if end is after start."""
     try:
         if start:
@@ -61,7 +68,7 @@ def validate_dates(start: str | datetime | None, end: str | datetime | None) -> 
         raise HTTPException(status_code=400, detail="Invalid date range or format")
 
 
-def get_user_template(template_id: int, db: Session = Depends(get_db)):
+def get_user_template(template_id: int, db: Session = Depends(get_db)) -> DBUserTemplate:
     """Fetch a User Template by its ID, raise 404 if not found."""
     dbuser_template = crud.get_user_template(db, template_id)
     if not dbuser_template:
@@ -69,7 +76,7 @@ def get_user_template(template_id: int, db: Session = Depends(get_db)):
     return dbuser_template
 
 
-def get_validated_sub(token: str, db: Session = Depends(get_db)) -> UserResponse:
+def get_validated_sub(token: str, db: Session = Depends(get_db)) -> DBUser:
     sub = get_subscription_payload(token)
     if not sub:
         raise HTTPException(status_code=404, detail="Not Found")
@@ -86,7 +93,7 @@ def get_validated_sub(token: str, db: Session = Depends(get_db)) -> UserResponse
 
 def get_validated_user(
     username: str, admin: Admin = Depends(Admin.get_current), db: Session = Depends(get_db)
-) -> UserResponse:
+) -> DBUser:
     dbuser = crud.get_user(db, username)
     if not dbuser:
         raise HTTPException(status_code=404, detail="User not found")
@@ -99,7 +106,7 @@ def get_validated_user(
 
 def get_expired_users_list(
     db: Session, admin: Admin, expired_after: datetime | None = None, expired_before: datetime | None = None
-):
+) -> list[DBUser]:
     expired_before = expired_before or datetime.now(UTC)
     expired_after = expired_after or datetime.min.replace(tzinfo=UTC)
 

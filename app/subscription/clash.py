@@ -1,6 +1,7 @@
 import copy
 import json
 from random import choice
+from typing import Any
 from uuid import UUID
 
 import yaml
@@ -13,30 +14,32 @@ from app.utils.helpers import yml_uuid_representer
 
 
 class ClashConfiguration:
-    def __init__(self):
-        self.data = {
+    def __init__(self) -> None:
+        self.data: dict[str, Any] = {
             "proxies": [],
             "proxy-groups": [],
             # Some clients rely on "rules" option and will fail without it.
             "rules": [],
         }
-        self.proxy_remarks = []
-        self.mux_template = render_template(settings.mux_template)
-        user_agent_data = json.loads(render_template(settings.user_agent_template))
+        self.proxy_remarks: list[str] = []
+        self.mux_template: str = render_template(settings.mux_template)
+        user_agent_data: dict[str, Any] = json.loads(render_template(settings.user_agent_template))
 
         if "list" in user_agent_data and isinstance(user_agent_data["list"], list):
-            self.user_agent_list = user_agent_data["list"]
+            self.user_agent_list: list[str] = user_agent_data["list"]
         else:
             self.user_agent_list = []
 
         try:
-            self.settings = yaml.load(render_template(settings.clash_settings_template), Loader=yaml.SafeLoader)
+            self.settings: dict[str, Any] = yaml.load(
+                render_template(settings.clash_settings_template), Loader=yaml.SafeLoader
+            )
         except TemplateNotFound:
             self.settings = {}
 
         del user_agent_data
 
-    def render(self, reverse=False):
+    def render(self, reverse: bool = False) -> str:
         if reverse:
             self.data["proxies"].reverse()
 
@@ -58,7 +61,7 @@ class ClashConfiguration:
     def __repr__(self) -> str:
         return self.render()
 
-    def _remark_validation(self, remark):
+    def _remark_validation(self, remark: str) -> str:
         if remark not in self.proxy_remarks:
             return remark
         c = 2
@@ -70,11 +73,11 @@ class ClashConfiguration:
 
     def http_config(
         self,
-        path="",
-        host="",
-        random_user_agent: bool = False,
-    ):
-        config = copy.deepcopy(self.settings.get("http-opts", {"headers": {}}))
+        path: str = "",
+        host: str = "",
+        random_user_agent: bool | None = False,
+    ) -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("http-opts", {"headers": {}}))
 
         if path:
             config["path"] = [path]
@@ -89,14 +92,14 @@ class ClashConfiguration:
 
     def ws_config(
         self,
-        path="",
-        host="",
-        max_early_data=None,
-        early_data_header_name="",
+        path: str = "",
+        host: str = "",
+        max_early_data: int | None = None,
+        early_data_header_name: str = "",
         is_httpupgrade: bool = False,
-        random_user_agent: bool = False,
-    ):
-        config = copy.deepcopy(self.settings.get("ws-opts", {}))
+        random_user_agent: bool | None = False,
+    ) -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("ws-opts", {}))
         if (host or random_user_agent) and "headers" not in config:
             config["headers"] = {}
         if path:
@@ -114,15 +117,15 @@ class ClashConfiguration:
 
         return config
 
-    def grpc_config(self, path=""):
-        config = copy.deepcopy(self.settings.get("grpc-opts", {}))
+    def grpc_config(self, path: str = "") -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("grpc-opts", {}))
         if path:
             config["grpc-service-name"] = path
 
         return config
 
-    def h2_config(self, path="", host=""):
-        config = copy.deepcopy(self.settings.get("h2-opts", {}))
+    def h2_config(self, path: str = "", host: str = "") -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("h2-opts", {}))
         if path:
             config["path"] = path
         if host:
@@ -130,8 +133,8 @@ class ClashConfiguration:
 
         return config
 
-    def tcp_config(self, path="", host=""):
-        config = copy.deepcopy(self.settings.get("tcp-opts", {}))
+    def tcp_config(self, path: str = "", host: str = "") -> dict[str, Any]:
+        config: dict[str, Any] = copy.deepcopy(self.settings.get("tcp-opts", {}))
         if path:
             config["path"] = [path]
         if host:
@@ -156,10 +159,13 @@ class ClashConfiguration:
         headers: str = "",
         udp: bool = True,
         alpn: str = "",
-        ais: bool = "",
+        fp: str = "",
+        pbk: str = "",
+        sid: str = "",
+        ais: bool | str = "",
         mux_enable: bool = False,
-        random_user_agent: bool = False,
-    ):
+        random_user_agent: bool | None = False,
+    ) -> dict[str, Any]:
 
         if network in ["grpc", "gun"]:
             path = get_grpc_gun(path)
@@ -177,6 +183,7 @@ class ClashConfiguration:
             is_httpupgrade = False
         node = {"name": remark, "type": type, "server": server, "port": port, "network": network, "udp": udp}
 
+        max_early_data: int | str | None
         if "?ed=" in path:
             path, max_early_data = path.split("?ed=")
             (max_early_data,) = max_early_data.split("/")
@@ -231,7 +238,7 @@ class ClashConfiguration:
 
         node[f"{network}-opts"] = net_opts
 
-        mux_json = json.loads(self.mux_template)
+        mux_json: dict[str, Any] = json.loads(self.mux_template)
         mux_config = mux_json["clash"]
 
         if mux_enable:
@@ -239,7 +246,7 @@ class ClashConfiguration:
 
         return node
 
-    def add(self, remark: str, address: str, inbound: dict, settings: dict):
+    def add(self, remark: str, address: str, inbound: dict[str, Any], settings: dict[str, Any]) -> None:
         # not supported by clash
         if inbound["network"] in ("kcp", "splithttp", "xhttp"):
             return
@@ -303,10 +310,10 @@ class ClashMetaConfiguration(ClashConfiguration):
         fp: str = "",
         pbk: str = "",
         sid: str = "",
-        ais: bool = "",
+        ais: bool | str = "",
         mux_enable: bool = False,
-        random_user_agent: bool = False,
-    ):
+        random_user_agent: bool | None = False,
+    ) -> dict[str, Any]:
         node = super().make_node(
             name=name,
             remark=remark,
@@ -332,7 +339,7 @@ class ClashMetaConfiguration(ClashConfiguration):
 
         return node
 
-    def add(self, remark: str, address: str, inbound: dict, settings: dict):
+    def add(self, remark: str, address: str, inbound: dict[str, Any], settings: dict[str, Any]) -> None:
         # not supported by clash-meta
         if inbound["network"] in ("kcp", "splithttp", "xhttp") or (
             inbound["network"] == "quic" and inbound["header_type"] != "none"

@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app import __version__, xray
@@ -9,16 +11,16 @@ from app.models.user import UserStatus
 from app.utils import responses
 from app.utils.system import cpu_usage, memory_usage, realtime_bandwidth
 
-router = APIRouter(tags=["System"], prefix="/api", responses={401: responses._401})
+router: APIRouter = APIRouter(tags=["System"], prefix="/api", responses={401: responses._401})
 
 
 @router.get("/system", response_model=SystemStats)
-def get_system_stats(db: Session = Depends(get_db), admin: Admin = Depends(Admin.get_current)):
+def get_system_stats(db: Session = Depends(get_db), admin: Admin = Depends(Admin.get_current)) -> SystemStats:
     """Fetch system stats including memory, CPU, and user metrics."""
     mem = memory_usage()
     cpu = cpu_usage()
     system = crud.get_system_usage(db)
-    dbadmin: Admin | None = crud.get_admin(db, admin.username)
+    dbadmin = crud.get_admin(db, admin.username)
 
     total_user = crud.get_users_count(db, admin=dbadmin if not admin.is_sudo else None)
     users_active = crud.get_users_count(db, status=UserStatus.active, admin=dbadmin if not admin.is_sudo else None)
@@ -50,13 +52,13 @@ def get_system_stats(db: Session = Depends(get_db), admin: Admin = Depends(Admin
 
 
 @router.get("/inbounds", response_model=dict[ProxyTypes, list[ProxyInbound]])
-def get_inbounds(admin: Admin = Depends(Admin.get_current)):
+def get_inbounds(admin: Admin = Depends(Admin.get_current)) -> Any:
     """Retrieve inbound configurations grouped by protocol."""
     return xray.config.inbounds_by_protocol
 
 
 @router.get("/hosts", response_model=dict[str, list[ProxyHost]], responses={403: responses._403})
-def get_hosts(db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)):
+def get_hosts(db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)) -> Any:
     """Get a list of proxy hosts grouped by inbound tag."""
     hosts = {tag: crud.get_hosts(db, tag) for tag in xray.config.inbounds_by_tag}
     return hosts
@@ -67,7 +69,7 @@ def modify_hosts(
     modified_hosts: dict[str, list[ProxyHost]],
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-):
+) -> Any:
     """Modify proxy hosts and update the configuration."""
     for inbound_tag in modified_hosts:
         if inbound_tag not in xray.config.inbounds_by_tag:

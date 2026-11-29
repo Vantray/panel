@@ -11,17 +11,17 @@ reset_strategy_to_days = {
 }
 
 
-def reset_user_data_usage():
+def reset_user_data_usage() -> None:
     now = utcnow()
     with GetDB() as db:
         for user in get_users(
             db,
             status=[UserStatus.active, UserStatus.limited],
             reset_strategy=[
-                UserDataLimitResetStrategy.day.value,
-                UserDataLimitResetStrategy.week.value,
-                UserDataLimitResetStrategy.month.value,
-                UserDataLimitResetStrategy.year.value,
+                UserDataLimitResetStrategy.day,
+                UserDataLimitResetStrategy.week,
+                UserDataLimitResetStrategy.month,
+                UserDataLimitResetStrategy.year,
             ],
         ):
             last_reset_time = user.last_traffic_reset_time

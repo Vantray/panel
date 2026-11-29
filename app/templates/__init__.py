@@ -1,3 +1,5 @@
+from typing import Any
+
 import jinja2
 
 from app.config import settings
@@ -15,5 +17,5 @@ env.filters.update(CUSTOM_FILTERS)
 env.globals["now"] = utcnow
 
 
-def render_template(template: str, context: dict | None = None) -> str:
+def render_template(template: str, context: dict[str, Any] | None = None) -> str:
     return env.get_template(template).render(context or {})

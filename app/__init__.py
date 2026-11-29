@@ -1,6 +1,6 @@
 import inspect
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -17,22 +17,22 @@ __version__ = "0.2.0"
 
 # Startup/shutdown handlers collected from submodules at import time and run
 # by the lifespan below (replacement for the deprecated @app.on_event API)
-startup_handlers: list[Callable] = []
-shutdown_handlers: list[Callable] = []
+startup_handlers: list[Callable[[], None]] = []
+shutdown_handlers: list[Callable[[], None]] = []
 
 
-def on_startup(func: Callable) -> Callable:
+def on_startup(func: Callable[[], None]) -> Callable[[], None]:
     startup_handlers.append(func)
     return func
 
 
-def on_shutdown(func: Callable) -> Callable:
+def on_shutdown(func: Callable[[], None]) -> Callable[[], None]:
     shutdown_handlers.append(func)
     return func
 
 
 @asynccontextmanager
-async def lifespan(app_: FastAPI):
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     for handler in startup_handlers:
         result = handler()
         if inspect.isawaitable(result):
@@ -79,7 +79,7 @@ use_route_names_as_operation_ids(app)
 
 
 @on_startup
-def on_startup():
+def on_app_startup() -> None:
     paths = [f"{r.path}/" for r in app.routes if hasattr(r, "path")]
     paths.append("/api/")
     if f"/{settings.xray_subscription_path}/" in paths:
@@ -90,12 +90,12 @@ def on_startup():
 
 
 @on_shutdown
-def on_shutdown():
+def on_app_shutdown() -> None:
     scheduler.shutdown()
 
 
 @app.exception_handler(RequestValidationError)
-def validation_exception_handler(request: Request, exc: RequestValidationError):
+def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     details = {}
     for error in exc.errors():
         details[error["loc"][-1]] = error.get("msg")

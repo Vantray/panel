@@ -2,11 +2,12 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from operator import attrgetter
+from typing import Any, cast
 
 from pymysql.err import OperationalError
-from sqlalchemy import and_, bindparam, insert, select, update
+from sqlalchemy import Engine, and_, bindparam, insert, select, update
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.dml import Insert
+from sqlalchemy.sql.dml import Insert, Update
 
 from app import scheduler, xray
 from app.config import settings
@@ -17,8 +18,10 @@ from xray_api import XRay as XRayAPI
 from xray_api import exceptions as xray_exc
 
 
-def safe_execute(db: Session, stmt, params=None):
-    if db.bind.name == "mysql":
+def safe_execute(
+    db: Session, stmt: Insert | Update, params: list[dict[str, Any]] | dict[str, Any] | None = None
+) -> None:
+    if cast(Engine, db.bind).name == "mysql":
         if isinstance(stmt, Insert):
             stmt = stmt.prefix_with("IGNORE")
 
@@ -41,7 +44,7 @@ def safe_execute(db: Session, stmt, params=None):
         db.commit()
 
 
-def record_user_stats(params: list, node_id: int | None, consumption_factor: int = 1):
+def record_user_stats(params: list[dict[str, Any]], node_id: int | None, consumption_factor: float = 1) -> None:
     if not params:
         return
 
@@ -62,7 +65,7 @@ def record_user_stats(params: list, node_id: int | None, consumption_factor: int
             uids_to_insert.add(uid)
 
         if uids_to_insert:
-            stmt = insert(NodeUserUsage).values(
+            stmt: Update | Insert = insert(NodeUserUsage).values(
                 user_id=bindparam("uid"), created_at=created_at, node_id=node_id, used_traffic=0
             )
             safe_execute(db, stmt, [{"uid": uid} for uid in uids_to_insert])
@@ -82,7 +85,7 @@ def record_user_stats(params: list, node_id: int | None, consumption_factor: int
         safe_execute(db, stmt, params)
 
 
-def record_node_stats(params: dict, node_id: int | None):
+def record_node_stats(params: list[dict[str, Any]], node_id: int | None) -> None:
     if not params:
         return
 
@@ -95,7 +98,9 @@ def record_node_stats(params: dict, node_id: int | None):
         )
         notfound = db.execute(select_stmt).first() is None
         if notfound:
-            stmt = insert(NodeUsage).values(created_at=created_at, node_id=node_id, uplink=0, downlink=0)
+            stmt: Update | Insert = insert(NodeUsage).values(
+                created_at=created_at, node_id=node_id, uplink=0, downlink=0
+            )
             safe_execute(db, stmt)
 
         # record
@@ -108,31 +113,29 @@ def record_node_stats(params: dict, node_id: int | None):
         safe_execute(db, stmt, params)
 
 
-def get_users_stats(api: XRayAPI):
+def get_users_stats(api: XRayAPI) -> list[dict[str, Any]]:
     try:
-        params = defaultdict(int)
+        params: dict[Any, int] = defaultdict(int)
         for stat in filter(attrgetter("value"), api.get_users_stats(reset=True, timeout=30)):
             params[stat.name.split(".", 1)[0]] += stat.value
-        params = [{"uid": uid, "value": value} for uid, value in params.items()]
-        return params
+        return [{"uid": uid, "value": value} for uid, value in params.items()]
     except xray_exc.XrayError:
         return []
 
 
-def get_outbounds_stats(api: XRayAPI):
+def get_outbounds_stats(api: XRayAPI) -> list[dict[str, Any]]:
     try:
-        params = [
+        return [
             {"up": stat.value, "down": 0} if stat.link == "uplink" else {"up": 0, "down": stat.value}
             for stat in filter(attrgetter("value"), api.get_outbounds_stats(reset=True, timeout=10))
         ]
-        return params
     except xray_exc.XrayError:
         return []
 
 
-def record_user_usages():
-    api_instances = {None: xray.api}
-    usage_coefficient = {None: 1}  # default usage coefficient for the main api instance
+def record_user_usages() -> None:
+    api_instances: dict[int | None, Any] = {None: xray.api}
+    usage_coefficient: dict[int | None, float] = {None: 1}  # default usage coefficient for the main api instance
 
     for node_id, node in list(xray.nodes.items()):
         if node.connected and node.started:
@@ -143,19 +146,19 @@ def record_user_usages():
         futures = {node_id: executor.submit(get_users_stats, api) for node_id, api in api_instances.items()}
     api_params = {node_id: future.result() for node_id, future in futures.items()}
 
-    users_usage = defaultdict(int)
-    for node_id, params in api_params.items():
-        coefficient = usage_coefficient.get(node_id, 1)  # get the usage coefficient for the node
+    usage_totals: dict[Any, int] = defaultdict(int)
+    for src_id, params in api_params.items():
+        coefficient = usage_coefficient.get(src_id, 1)  # get the usage coefficient for the node
         for param in params:
-            users_usage[param["uid"]] += int(param["value"] * coefficient)  # apply the usage coefficient
-    users_usage = [{"uid": uid, "value": value} for uid, value in users_usage.items()]
+            usage_totals[param["uid"]] += int(param["value"] * coefficient)  # apply the usage coefficient
+    users_usage = [{"uid": uid, "value": value} for uid, value in usage_totals.items()]
     if not users_usage:
         return
 
     with GetDB() as db:
         user_admin_map = dict(db.query(User.id, User.admin_id).all())
 
-    admin_usage = defaultdict(int)
+    admin_usage: dict[Any, int] = defaultdict(int)
     for user_usage in users_usage:
         admin_id = user_admin_map.get(int(user_usage["uid"]))
         if admin_id:
@@ -183,12 +186,12 @@ def record_user_usages():
     if settings.disable_recording_node_usage:
         return
 
-    for node_id, params in api_params.items():
-        record_user_stats(params, node_id, usage_coefficient[node_id])
+    for src_id, params in api_params.items():
+        record_user_stats(params, src_id, usage_coefficient[src_id])
 
 
-def record_node_usages():
-    api_instances = {None: xray.api}
+def record_node_usages() -> None:
+    api_instances: dict[int | None, Any] = {None: xray.api}
     for node_id, node in list(xray.nodes.items()):
         if node.connected and node.started:
             api_instances[node_id] = node.api
@@ -214,8 +217,8 @@ def record_node_usages():
     if settings.disable_recording_node_usage:
         return
 
-    for node_id, params in api_params.items():
-        record_node_stats(params, node_id)
+    for src_id, params in api_params.items():
+        record_node_stats(params, src_id)
 
 
 scheduler.add_job(

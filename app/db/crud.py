@@ -5,6 +5,7 @@ Functions for managing proxy hosts, users, user templates, nodes, and administra
 import contextlib
 from datetime import datetime, timedelta
 from enum import Enum
+from typing import Literal, cast, overload
 
 from sqlalchemy import and_, delete, func, or_
 from sqlalchemy.orm import Query, Session, joinedload
@@ -24,7 +25,6 @@ from app.db.models import (
     Proxy,
     ProxyHost,
     ProxyInbound,
-    ProxyTypes,
     System,
     User,
     UserTemplate,
@@ -33,6 +33,7 @@ from app.db.models import (
 from app.models.admin import AdminCreate, AdminModify, AdminPartialModify
 from app.models.node import NodeCreate, NodeModify, NodeStatus, NodeUsageResponse
 from app.models.proxy import ProxyHost as ProxyHostModify
+from app.models.proxy import ProxyTypes
 from app.models.user import (
     ReminderType,
     UserCreate,
@@ -46,7 +47,7 @@ from app.models.user_template import UserTemplateCreate, UserTemplateModify
 from app.utils.helpers import calculate_expiration_days, calculate_usage_percent, utcnow
 
 
-def add_default_host(db: Session, inbound: ProxyInbound):
+def add_default_host(db: Session, inbound: ProxyInbound) -> None:
     """
     Adds a default host to a proxy inbound.
 
@@ -167,7 +168,7 @@ def update_hosts(db: Session, inbound_tag: str, modified_hosts: list[ProxyHostMo
     return inbound.hosts
 
 
-def get_user_queryset(db: Session) -> Query:
+def get_user_queryset(db: Session) -> Query[User]:
     """
     Retrieves the base user query with joined admin details.
 
@@ -225,17 +226,49 @@ UsersSortingOptions = Enum(
 )
 
 
+@overload
+def get_users(
+    db: Session,
+    offset: int | None = ...,
+    limit: int | None = ...,
+    usernames: list[str] | None = ...,
+    search: str | None = ...,
+    status: UserStatus | list[UserStatus] | None = ...,
+    sort: list[UsersSortingOptions] | None = ...,
+    admin: Admin | None = ...,
+    admins: list[str] | None = ...,
+    reset_strategy: UserDataLimitResetStrategy | list[UserDataLimitResetStrategy] | None = ...,
+    return_with_count: Literal[False] = ...,
+) -> list[User]: ...
+
+
+@overload
+def get_users(
+    db: Session,
+    offset: int | None = ...,
+    limit: int | None = ...,
+    usernames: list[str] | None = ...,
+    search: str | None = ...,
+    status: UserStatus | list[UserStatus] | None = ...,
+    sort: list[UsersSortingOptions] | None = ...,
+    admin: Admin | None = ...,
+    admins: list[str] | None = ...,
+    reset_strategy: UserDataLimitResetStrategy | list[UserDataLimitResetStrategy] | None = ...,
+    return_with_count: Literal[True] = ...,
+) -> tuple[list[User], int]: ...
+
+
 def get_users(
     db: Session,
     offset: int | None = None,
     limit: int | None = None,
     usernames: list[str] | None = None,
     search: str | None = None,
-    status: UserStatus | list | None = None,
+    status: UserStatus | list[UserStatus] | None = None,
     sort: list[UsersSortingOptions] | None = None,
     admin: Admin | None = None,
     admins: list[str] | None = None,
-    reset_strategy: UserDataLimitResetStrategy | list | None = None,
+    reset_strategy: UserDataLimitResetStrategy | list[UserDataLimitResetStrategy] | None = None,
     return_with_count: bool = False,
 ) -> list[User] | tuple[list[User], int]:
     """
@@ -332,7 +365,7 @@ def get_user_usages(db: Session, dbuser: User, start: datetime, end: datetime) -
     return list(usages.values())
 
 
-def get_users_count(db: Session, status: UserStatus = None, admin: Admin = None) -> int:
+def get_users_count(db: Session, status: UserStatus | None = None, admin: Admin | None = None) -> int:
     """
     Retrieves the count of users based on status and admin filters.
 
@@ -352,7 +385,7 @@ def get_users_count(db: Session, status: UserStatus = None, admin: Admin = None)
     return query.count()
 
 
-def create_user(db: Session, user: UserCreate, admin: Admin = None) -> User:
+def create_user(db: Session, user: UserCreate, admin: Admin | None = None) -> User:
     """
     Creates a new user with provided details.
 
@@ -415,7 +448,7 @@ def remove_user(db: Session, dbuser: User) -> User:
     return dbuser
 
 
-def remove_users(db: Session, dbusers: list[User]):
+def remove_users(db: Session, dbusers: list[User]) -> None:
     """
     Removes multiple users from the database.
 
@@ -426,10 +459,9 @@ def remove_users(db: Session, dbusers: list[User]):
     for dbuser in dbusers:
         db.delete(dbuser)
     db.commit()
-    return
 
 
-def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
+def update_user(db: Session, dbuser: User, modify: UserModify | UserResponse) -> User:
     """
     Updates a user with new details.
 
@@ -463,7 +495,7 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
                 dbproxy.excluded_inbounds = [get_or_create_inbound(db, tag) for tag in tags]
 
     if modify.status is not None:
-        dbuser.status = modify.status
+        dbuser.status = UserStatus(modify.status.value)
 
     if modify.data_limit is not None:
         dbuser.data_limit = modify.data_limit or None
@@ -502,7 +534,7 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
         dbuser.note = modify.note or None
 
     if modify.data_limit_reset_strategy is not None:
-        dbuser.data_limit_reset_strategy = modify.data_limit_reset_strategy.value
+        dbuser.data_limit_reset_strategy = UserDataLimitResetStrategy(modify.data_limit_reset_strategy.value)
 
     if modify.on_hold_timeout is not None:
         dbuser.on_hold_timeout = modify.on_hold_timeout
@@ -547,7 +579,7 @@ def reset_user_data_usage(db: Session, dbuser: User) -> User:
     dbuser.used_traffic = 0
     dbuser.node_usages.clear()
     if dbuser.status not in (UserStatus.expired or UserStatus.disabled):
-        dbuser.status = UserStatus.active.value
+        dbuser.status = UserStatus.active
 
     if dbuser.next_plan:
         db.delete(dbuser.next_plan)
@@ -559,7 +591,7 @@ def reset_user_data_usage(db: Session, dbuser: User) -> User:
     return dbuser
 
 
-def reset_user_by_next(db: Session, dbuser: User) -> User:
+def reset_user_by_next(db: Session, dbuser: User) -> User | None:
     """
     Resets the data usage of a user based on next user.
 
@@ -568,11 +600,11 @@ def reset_user_by_next(db: Session, dbuser: User) -> User:
         dbuser (User): The user object whose data usage is to be reset.
 
     Returns:
-        User: The updated user object.
+        User: The updated user object, or None if the user has no next plan.
     """
 
     if dbuser.next_plan is None:
-        return
+        return None
 
     usage_log = UserUsageResetLogs(
         user=dbuser,
@@ -581,10 +613,10 @@ def reset_user_by_next(db: Session, dbuser: User) -> User:
     db.add(usage_log)
 
     dbuser.node_usages.clear()
-    dbuser.status = UserStatus.active.value
+    dbuser.status = UserStatus.active
 
     dbuser.data_limit = dbuser.next_plan.data_limit + (
-        0 if dbuser.next_plan.add_remaining_traffic else dbuser.data_limit - dbuser.used_traffic
+        0 if dbuser.next_plan.add_remaining_traffic else cast(int, dbuser.data_limit) - dbuser.used_traffic
     )
     dbuser.expire = dbuser.next_plan.expire
 
@@ -642,7 +674,7 @@ def update_user_sub(db: Session, dbuser: User, user_agent: str) -> User:
     return dbuser
 
 
-def reset_all_users_data_usage(db: Session, admin: Admin | None = None):
+def reset_all_users_data_usage(db: Session, admin: Admin | None = None) -> None:
     """
     Resets the data usage for all users or users under a specific admin.
 
@@ -669,7 +701,7 @@ def reset_all_users_data_usage(db: Session, admin: Admin | None = None):
     db.commit()
 
 
-def disable_all_active_users(db: Session, admin: Admin | None = None):
+def disable_all_active_users(db: Session, admin: Admin | None = None) -> None:
     """
     Disable all active users or users under a specific admin.
 
@@ -686,7 +718,7 @@ def disable_all_active_users(db: Session, admin: Admin | None = None):
     db.commit()
 
 
-def activate_all_disabled_users(db: Session, admin: Admin | None = None):
+def activate_all_disabled_users(db: Session, admin: Admin | None = None) -> None:
     """
     Activate all disabled users or users under a specific admin.
 
@@ -747,7 +779,9 @@ def autodelete_expired_users(db: Session, include_limited_users: bool = False) -
 
     # TODO: Handle time filter in query itself (NOTE: Be careful with sqlite's strange datetime handling)
     expired_users = [
-        user for (user, auto_delete) in query if user.last_status_change + timedelta(days=auto_delete) <= utcnow()
+        user
+        for (user, auto_delete) in query
+        if cast(datetime, user.last_status_change) + timedelta(days=auto_delete) <= utcnow()
     ]
 
     if expired_users:
@@ -756,7 +790,9 @@ def autodelete_expired_users(db: Session, include_limited_users: bool = False) -
     return expired_users
 
 
-def get_all_users_usages(db: Session, admin: Admin, start: datetime, end: datetime) -> list[UserUsageResponse]:
+def get_all_users_usages(
+    db: Session, admin: list[str] | None, start: datetime, end: datetime
+) -> list[UserUsageResponse]:
     """
     Retrieves usage data for all users associated with an admin within a specified time range.
 
@@ -765,7 +801,7 @@ def get_all_users_usages(db: Session, admin: Admin, start: datetime, end: dateti
 
     Args:
         db (Session): Database session for querying.
-        admin (Admin): The admin user for which to retrieve user usage data.
+        admin (list[str]): List of admin usernames for which to retrieve user usage data.
         start (datetime): The start date and time of the period to consider.
         end (datetime): The end date and time of the period to consider.
 
@@ -843,7 +879,7 @@ def start_user_expire(db: Session, dbuser: User) -> User:
     Returns:
         User: The updated user object.
     """
-    expire = int(utcnow().timestamp()) + dbuser.on_hold_expire_duration
+    expire = int(utcnow().timestamp()) + cast(int, dbuser.on_hold_expire_duration)
     dbuser.expire = expire
     dbuser.on_hold_expire_duration = None
     dbuser.on_hold_timeout = None
@@ -862,7 +898,7 @@ def get_system_usage(db: Session) -> System:
     Returns:
         System: System usage information.
     """
-    return db.query(System).first()
+    return cast(System, db.query(System).first())
 
 
 def get_jwt_secret_key(db: Session) -> str:
@@ -875,7 +911,7 @@ def get_jwt_secret_key(db: Session) -> str:
     Returns:
         str: JWT secret key.
     """
-    return db.query(JWT).first().secret_key
+    return cast(JWT, db.query(JWT).first()).secret_key
 
 
 def get_tls_certificate(db: Session) -> TLS:
@@ -888,10 +924,10 @@ def get_tls_certificate(db: Session) -> TLS:
     Returns:
         TLS: TLS certificate information.
     """
-    return db.query(TLS).first()
+    return cast(TLS, db.query(TLS).first())
 
 
-def get_admin(db: Session, username: str) -> Admin:
+def get_admin(db: Session, username: str) -> Admin | None:
     """
     Retrieves an admin by username.
 
@@ -900,7 +936,7 @@ def get_admin(db: Session, username: str) -> Admin:
         username (str): The username of the admin.
 
     Returns:
-        Admin: The admin object.
+        Admin | None: The admin object if found, else None.
     """
     return db.query(Admin).filter(Admin.username == username).first()
 
@@ -944,7 +980,7 @@ def update_admin(db: Session, dbadmin: Admin, modified_admin: AdminModify) -> Ad
     if modified_admin.is_sudo:
         dbadmin.is_sudo = modified_admin.is_sudo
     if modified_admin.password is not None and dbadmin.hashed_password != modified_admin.hashed_password:
-        dbadmin.hashed_password = modified_admin.hashed_password
+        dbadmin.hashed_password = cast(str, modified_admin.hashed_password)
         dbadmin.password_reset_at = utcnow()
     if modified_admin.telegram_id:
         dbadmin.telegram_id = modified_admin.telegram_id
@@ -971,7 +1007,7 @@ def partial_update_admin(db: Session, dbadmin: Admin, modified_admin: AdminParti
     if modified_admin.is_sudo is not None:
         dbadmin.is_sudo = modified_admin.is_sudo
     if modified_admin.password is not None and dbadmin.hashed_password != modified_admin.hashed_password:
-        dbadmin.hashed_password = modified_admin.hashed_password
+        dbadmin.hashed_password = cast(str, modified_admin.hashed_password)
         dbadmin.password_reset_at = utcnow()
     if modified_admin.telegram_id is not None:
         dbadmin.telegram_id = modified_admin.telegram_id
@@ -999,7 +1035,7 @@ def remove_admin(db: Session, dbadmin: Admin) -> Admin:
     return dbadmin
 
 
-def get_admin_by_id(db: Session, id: int) -> Admin:
+def get_admin_by_id(db: Session, id: int) -> Admin | None:
     """
     Retrieves an admin by their ID.
 
@@ -1008,12 +1044,12 @@ def get_admin_by_id(db: Session, id: int) -> Admin:
         id (int): The ID of the admin.
 
     Returns:
-        Admin: The admin object.
+        Admin | None: The admin object if found, else None.
     """
     return db.query(Admin).filter(Admin.id == id).first()
 
 
-def get_admin_by_telegram_id(db: Session, telegram_id: int) -> Admin:
+def get_admin_by_telegram_id(db: Session, telegram_id: int) -> Admin | None:
     """
     Retrieves an admin by their Telegram ID.
 
@@ -1052,7 +1088,7 @@ def get_admins(
     return query.all()
 
 
-def reset_admin_usage(db: Session, dbadmin: Admin) -> int:
+def reset_admin_usage(db: Session, dbadmin: Admin) -> Admin:
     """
     Retrieves an admin's usage by their username.
     Args:
@@ -1137,7 +1173,7 @@ def update_user_template(
     return dbuser_template
 
 
-def remove_user_template(db: Session, dbuser_template: UserTemplate):
+def remove_user_template(db: Session, dbuser_template: UserTemplate) -> None:
     """
     Removes a user template from the database.
 
@@ -1149,7 +1185,7 @@ def remove_user_template(db: Session, dbuser_template: UserTemplate):
     db.commit()
 
 
-def get_user_template(db: Session, user_template_id: int) -> UserTemplate:
+def get_user_template(db: Session, user_template_id: int) -> UserTemplate | None:
     """
     Retrieves a user template by its ID.
 
@@ -1158,7 +1194,7 @@ def get_user_template(db: Session, user_template_id: int) -> UserTemplate:
         user_template_id (int): The ID of the user template.
 
     Returns:
-        UserTemplate: The user template object.
+        UserTemplate | None: The user template object if found, else None.
     """
     return db.query(UserTemplate).filter(UserTemplate.id == user_template_id).first()
 
@@ -1212,7 +1248,9 @@ def get_node_by_id(db: Session, node_id: int) -> Node | None:
     return db.query(Node).filter(Node.id == node_id).first()
 
 
-def get_nodes(db: Session, status: NodeStatus | list | None = None, enabled: bool = None) -> list[Node]:
+def get_nodes(
+    db: Session, status: NodeStatus | list[NodeStatus] | None = None, enabled: bool | None = None
+) -> list[Node]:
     """
     Retrieves nodes based on optional status and enabled filters.
 
@@ -1345,7 +1383,9 @@ def update_node(db: Session, dbnode: Node, modify: NodeModify) -> Node:
     return dbnode
 
 
-def update_node_status(db: Session, dbnode: Node, status: NodeStatus, message: str = None, version: str = None) -> Node:
+def update_node_status(
+    db: Session, dbnode: Node, status: NodeStatus, message: str | None = None, version: str | None = None
+) -> Node:
     """
     Updates the status of a node.
 
@@ -1369,7 +1409,7 @@ def update_node_status(db: Session, dbnode: Node, status: NodeStatus, message: s
 
 
 def create_notification_reminder(
-    db: Session, reminder_type: ReminderType, expires_at: datetime, user_id: int, threshold: int | None = None
+    db: Session, reminder_type: ReminderType, expires_at: datetime | None, user_id: int, threshold: int | None = None
 ) -> NotificationReminder:
     """
     Creates a new notification reminder.
@@ -1468,7 +1508,7 @@ def delete_notification_reminder(db: Session, dbreminder: NotificationReminder) 
     return
 
 
-def count_online_users(db: Session, hours: int = 24):
+def count_online_users(db: Session, hours: int = 24) -> int:
     twenty_four_hours_ago = utcnow() - timedelta(hours=hours)
     query = db.query(func.count(User.id)).filter(User.online_at.isnot(None), User.online_at >= twenty_four_hours_ago)
-    return query.scalar()
+    return cast(int, query.scalar())

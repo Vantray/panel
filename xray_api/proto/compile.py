@@ -9,14 +9,17 @@ import requests
 ROOT = Path(__file__).resolve().parent
 PKG = f"{ROOT.parent.name}.{ROOT.name}"
 
-def get_version(arg):
+
+def get_version(arg: str) -> str:
     if arg != "latest":
         return arg
     r = requests.get("https://api.github.com/repos/XTLS/xray-core/releases/latest", timeout=30)
     r.raise_for_status()
-    return r.json()["tag_name"]
+    tag: str = r.json()["tag_name"]
+    return tag
 
-def download(version, dest):
+
+def download(version: str, dest: str | Path) -> Path:
     url = f"https://github.com/XTLS/xray-core/archive/refs/tags/{version}.tar.gz"
     r = requests.get(url, timeout=120)
     r.raise_for_status()
@@ -25,7 +28,8 @@ def download(version, dest):
         tar.extractall(dest, filter="data")
     return Path(dest) / top
 
-def compile_proto(src, out):
+
+def compile_proto(src: Path, out: Path) -> None:
     protos = [str(p) for p in src.rglob("*.proto")]
     if not protos:
         raise FileNotFoundError("no .proto files")
@@ -33,14 +37,22 @@ def compile_proto(src, out):
     if plugin is None:
         raise RuntimeError("protoc-gen-mypy not found — mypy-protobuf not installed")
     subprocess.run(
-        [sys.executable, "-m", "grpc_tools.protoc", f"-I={src}",
-         f"--plugin=protoc-gen-mypy={plugin}",
-         f"--python_out={out}", f"--grpc_python_out={out}",
-         f"--mypy_out={out}", *protos],
+        [
+            sys.executable,
+            "-m",
+            "grpc_tools.protoc",
+            f"-I={src}",
+            f"--plugin=protoc-gen-mypy={plugin}",
+            f"--python_out={out}",
+            f"--grpc_python_out={out}",
+            f"--mypy_out={out}",
+            *protos,
+        ],
         check=True,
     )
 
-def fix_imports(out):
+
+def fix_imports(out: Path) -> None:
     tops = [d.name for d in out.iterdir() if d.is_dir() and not d.name.startswith("__")]
     for path in [p for pat in ("*.py", "*.pyi") for p in out.rglob(pat)]:
         if path.name == "compile.py":
@@ -50,6 +62,7 @@ def fix_imports(out):
             text = re.sub(rf"^from {t}\b", f"from {PKG}.{t}", text, flags=re.M)
             text = text.replace(f"import_module('{t}", f"import_module('{PKG}.{t}")
         path.write_text(text, encoding="utf-8")
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

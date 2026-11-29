@@ -6,11 +6,12 @@ from app import logger, on_shutdown, on_startup, scheduler, xray
 from app.config import settings
 from app.db import GetDB, crud
 from app.models.node import NodeStatus
+from app.xray.config import XRayConfig
 from xray_api import exceptions as xray_exc
 
 
-def core_health_check():
-    config = None
+def core_health_check() -> None:
+    config: XRayConfig | None = None
 
     # main core
     if not xray.core.started:
@@ -36,7 +37,7 @@ def core_health_check():
 
 
 @on_startup
-def start_core():
+def start_core() -> None:
     logger.info("Generating Xray core config")
 
     start_time = time.time()
@@ -67,7 +68,7 @@ def start_core():
 
 
 @on_shutdown
-def app_shutdown():
+def app_shutdown() -> None:
     logger.info("Stopping main Xray core")
     xray.core.stop()
 

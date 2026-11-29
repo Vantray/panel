@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from copy import deepcopy
 from pathlib import PosixPath
+from typing import Any, cast
 
 import json5
 from sqlalchemy import func
@@ -16,7 +17,7 @@ from app.models.user import UserStatus
 from app.utils.crypto import get_cert_SANs
 
 
-def merge_dicts(a, b):  # B will override A dictionary key and values
+def merge_dicts(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:  # B will override A dictionary key and values
     for key, value in b.items():
         if isinstance(value, dict) and key in a and isinstance(a[key], dict):
             merge_dicts(a[key], value)  # Recursively merge nested dictionaries
@@ -25,8 +26,10 @@ def merge_dicts(a, b):  # B will override A dictionary key and values
     return a
 
 
-class XRayConfig(dict):
-    def __init__(self, config: dict | str | PosixPath | None = None, api_host: str = "127.0.0.1", api_port: int = 8080):
+class XRayConfig(dict[str, Any]):
+    def __init__(
+        self, config: dict[str, Any] | str | PosixPath | None = None, api_host: str = "127.0.0.1", api_port: int = 8080
+    ) -> None:
         if config is None:
             config = {}
 
@@ -36,7 +39,7 @@ class XRayConfig(dict):
                 config = json5.loads(config)
             except json.JSONDecodeError, ValueError:
                 # considering string as file path
-                with open(config) as file:
+                with open(cast(str, config)) as file:
                     config = json5.loads(file.read())
 
         if isinstance(config, PosixPath):
@@ -49,18 +52,18 @@ class XRayConfig(dict):
         self.api_host = api_host
         self.api_port = api_port
 
-        super().__init__(config)
+        super().__init__(cast(dict[str, Any], config))
         self._validate()
 
-        self.inbounds = []
-        self.inbounds_by_protocol = {}
-        self.inbounds_by_tag = {}
+        self.inbounds: list[dict[str, Any]] = []
+        self.inbounds_by_protocol: dict[str, list[dict[str, Any]]] = {}
+        self.inbounds_by_tag: dict[str, dict[str, Any]] = {}
         self._fallbacks_inbound = self.get_inbound(settings.xray_fallback_inbound_tag)
         self._resolve_inbounds()
 
         self._apply_api()
 
-    def _apply_api(self):
+    def _apply_api(self) -> None:
         api_inbound = self.get_inbound("API_INBOUND")
         if api_inbound:
             api_inbound["listen"] = self.api_host
@@ -79,8 +82,9 @@ class XRayConfig(dict):
                 "statsOutboundUplink": True,
             },
         }
-        if self.get("policy"):
-            self["policy"] = merge_dicts(self.get("policy"), forced_policies)
+        policy = self.get("policy")
+        if policy:
+            self["policy"] = merge_dicts(policy, forced_policies)
         else:
             self["policy"] = forced_policies
         inbound = {
@@ -103,7 +107,7 @@ class XRayConfig(dict):
             self["routing"] = {"rules": []}
             self["routing"]["rules"].insert(0, rule)
 
-    def _validate(self):
+    def _validate(self) -> None:
         if not self.get("inbounds"):
             raise ValueError("config doesn't have inbounds")
 
@@ -119,7 +123,7 @@ class XRayConfig(dict):
             if not outbound.get("tag"):
                 raise ValueError("all outbounds must have a unique tag")
 
-    def _resolve_inbounds(self):
+    def _resolve_inbounds(self) -> None:
         for inbound in self["inbounds"]:
             if inbound["protocol"] not in ProxyTypes._value2member_map_:
                 continue
@@ -165,6 +169,7 @@ class XRayConfig(dict):
 
                 if config["is_fallback"] is True:
                     # probably this is a fallback
+                    assert self._fallbacks_inbound  # is_fallback is only set when a fallbacks inbound exists
                     security = self._fallbacks_inbound.get("streamSettings", {}).get("security")
                     tls_settings = self._fallbacks_inbound.get("streamSettings", {}).get(f"{security}Settings", {})
 
@@ -181,12 +186,12 @@ class XRayConfig(dict):
                                 config["sni"].extend(get_cert_SANs(cert))
 
                         if certificate.get("certificate", None):
-                            cert = certificate["certificate"]
-                            if isinstance(cert, list):
-                                cert = "\n".join(cert)
-                            if isinstance(cert, str):
-                                cert = cert.encode()
-                            config["sni"].extend(get_cert_SANs(cert))
+                            cert_data = certificate["certificate"]
+                            if isinstance(cert_data, list):
+                                cert_data = "\n".join(cert_data)
+                            if isinstance(cert_data, str):
+                                cert_data = cert_data.encode()
+                            config["sni"].extend(get_cert_SANs(cert_data))
 
                 elif security == "reality":
                     config["fp"] = "chrome"
@@ -321,20 +326,22 @@ class XRayConfig(dict):
             except KeyError:
                 self.inbounds_by_protocol[inbound["protocol"]] = [config]
 
-    def get_inbound(self, tag) -> dict:
+    def get_inbound(self, tag: str) -> dict[str, Any] | None:
         for inbound in self["inbounds"]:
             if inbound["tag"] == tag:
-                return inbound
+                return cast(dict[str, Any], inbound)
+        return None
 
-    def get_outbound(self, tag) -> dict:
+    def get_outbound(self, tag: str) -> dict[str, Any] | None:
         for outbound in self["outbounds"]:
             if outbound["tag"] == tag:
-                return outbound
+                return cast(dict[str, Any], outbound)
+        return None
 
-    def to_json(self, **json_kwargs):
+    def to_json(self, **json_kwargs: Any) -> str:
         return json.dumps(self, **json_kwargs)
 
-    def copy(self):
+    def copy(self) -> XRayConfig:
         return deepcopy(self)
 
     def include_db_users(self) -> XRayConfig:
@@ -384,7 +391,9 @@ class XRayConfig(dict):
                     continue
 
                 for inbound in inbounds:
-                    clients = config.get_inbound(inbound["tag"])["settings"]["clients"]
+                    inbound_cfg = config.get_inbound(inbound["tag"])
+                    assert inbound_cfg  # inbound tags in inbounds_by_protocol always exist in the config
+                    clients = inbound_cfg["settings"]["clients"]
 
                     for row in rows:
                         user_id, username, _settings, excluded_inbound_tags = row

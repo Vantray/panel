@@ -16,11 +16,13 @@ jobs:
         with:
           version: "0.13.10"
           version-file: "pyproject.toml"
+          enable-cache: true
       - run: uv python install 3.14
       - run: uv sync --frozen
       - run: uv lock --check
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - run: uv run mypy .
 
   dashboard:
     runs-on: ubuntu-latest

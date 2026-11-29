@@ -33,7 +33,7 @@ def send(data: list[dict[Any, Any]]) -> bool:
     return True in result_list
 
 
-def send_req(w_address: str, data):
+def send_req(w_address: str, data: list[dict[str, Any]]) -> bool:
     try:
         logger.debug(f"Sending {len(data)} webhook updates to {w_address}")
         r = session.post(w_address, json=data, headers=headers)
@@ -45,7 +45,7 @@ def send_req(w_address: str, data):
     return False
 
 
-def send_notifications():
+def send_notifications() -> None:
     if not queue:
         return
 
@@ -83,7 +83,7 @@ def delete_expired_reminders() -> None:
 if settings.webhook_address:
 
     @on_shutdown
-    def app_shutdown():
+    def app_shutdown() -> None:
         logger.info("Sending pending notifications before shutdown...")
         send_notifications()
 

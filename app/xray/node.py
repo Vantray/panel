@@ -5,8 +5,9 @@ import tempfile
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
+from typing import Any, cast
 
 import grpc
 import requests
@@ -23,7 +24,7 @@ from app.xray.config import XRayConfig
 from xray_api import XRay as XRayAPI
 
 
-def string_to_temp_file(content: str):
+def string_to_temp_file(content: str) -> Any:  # tempfile._TemporaryFileWrapper, not importable at runtime
     file = tempfile.NamedTemporaryFile(mode="w+t")  # noqa: SIM115 (the file is returned to the caller)
     file.write(content)
     file.flush()
@@ -31,12 +32,12 @@ def string_to_temp_file(content: str):
 
 
 class SANIgnoringAdaptor(HTTPAdapter):
-    def init_poolmanager(self, connections, maxsize, block=False):
+    def init_poolmanager(self, connections: int, maxsize: int, block: bool = False, **pool_kwargs: Any) -> None:
         self.poolmanager = PoolManager(num_pools=connections, maxsize=maxsize, block=block, assert_hostname=False)
 
 
 class NodeAPIError(Exception):
-    def __init__(self, status_code, detail):
+    def __init__(self, status_code: int, detail: str) -> None:
         self.status_code = status_code
         self.detail = detail
 
@@ -60,7 +61,7 @@ class ReSTXRayNode:
         self.session.mount("https://", SANIgnoringAdaptor())
         self.session.cert = (self._certfile.name, self._keyfile.name)
 
-        self._session_id = None
+        self._session_id: str | None = None
         self._rest_api_url = f"https://{self.address.strip('/')}:{self.port}"
 
         self._ssl_context = ssl.create_default_context()
@@ -68,13 +69,13 @@ class ReSTXRayNode:
         self._ssl_context.verify_mode = ssl.CERT_NONE
         self._ssl_context.load_cert_chain(certfile=self.session.cert[0], keyfile=self.session.cert[1])
         self._logs_ws_url = f"wss://{self.address.strip('/')}:{self.port}/logs"
-        self._logs_queues = []
+        self._logs_queues: list[deque[str]] = []
         self._logs_bg_thread = threading.Thread(target=self._bg_fetch_logs, daemon=True)
 
-        self._api = None
+        self._api: Any = None
         self._started = False
 
-    def _prepare_config(self, config: XRayConfig):
+    def _prepare_config(self, config: XRayConfig) -> XRayConfig:
         for inbound in config.get("inbounds", []):
             streamSettings = inbound.get("streamSettings") or {}
             tlsSettings = streamSettings.get("tlsSettings") or {}
@@ -92,12 +93,12 @@ class ReSTXRayNode:
 
         return config
 
-    def make_request(self, path: str, timeout: int, **params):
+    def make_request(self, path: str, timeout: int, **params: Any) -> dict[str, Any]:
         try:
             res = self.session.post(
                 self._rest_api_url + path, timeout=timeout, json={"session_id": self._session_id, **params}
             )
-            data = res.json()
+            data: dict[str, Any] = res.json()
         except Exception as e:
             exc = NodeAPIError(0, str(e))
             raise exc
@@ -109,7 +110,7 @@ class ReSTXRayNode:
             raise exc
 
     @property
-    def connected(self):
+    def connected(self) -> bool:
         if not self._session_id:
             return False
         try:
@@ -119,12 +120,12 @@ class ReSTXRayNode:
             return False
 
     @property
-    def started(self):
+    def started(self) -> bool:
         res = self.make_request("/", timeout=3)
-        return res.get("started", False)
+        return bool(res.get("started", False))
 
     @property
-    def api(self):
+    def api(self) -> Any:
         if not self._session_id:
             raise ConnectionError("Node is not connected")
 
@@ -141,7 +142,7 @@ class ReSTXRayNode:
 
         return self._api
 
-    def connect(self):
+    def connect(self) -> None:
         self._node_cert = ssl.get_server_certificate((self.address, self.port))
         self._node_certfile = string_to_temp_file(self._node_cert)
         self.session.verify = self._node_certfile.name
@@ -149,15 +150,15 @@ class ReSTXRayNode:
         res = self.make_request("/connect", timeout=3)
         self._session_id = res["session_id"]
 
-    def disconnect(self):
+    def disconnect(self) -> None:
         self.make_request("/disconnect", timeout=3)
         self._session_id = None
 
-    def get_version(self):
+    def get_version(self) -> Any:
         res = self.make_request("/", timeout=3)
         return res.get("core_version")
 
-    def start(self, config: XRayConfig):
+    def start(self, config: XRayConfig) -> dict[str, Any]:
         if not self.connected:
             self.connect()
 
@@ -185,7 +186,7 @@ class ReSTXRayNode:
 
         return res
 
-    def stop(self):
+    def stop(self) -> None:
         if not self.connected:
             self.connect()
 
@@ -193,7 +194,7 @@ class ReSTXRayNode:
         self._api = None
         self._started = False
 
-    def restart(self, config: XRayConfig):
+    def restart(self, config: XRayConfig) -> dict[str, Any]:
         if not self.connected:
             self.connect()
 
@@ -215,15 +216,15 @@ class ReSTXRayNode:
 
         return res
 
-    def _bg_fetch_logs(self):
+    def _bg_fetch_logs(self) -> None:
         while self._logs_queues:
             try:
                 websocket_url = f"{self._logs_ws_url}?session_id={self._session_id}&interval=0.7"
-                self._ssl_context.load_verify_locations(self.session.verify)
+                self._ssl_context.load_verify_locations(cast(str, self.session.verify))
                 ws = create_connection(websocket_url, sslopt={"context": self._ssl_context}, timeout=2)
                 while self._logs_queues:
                     try:
-                        logs = ws.recv()
+                        logs = cast(str, ws.recv())
                         for buf in self._logs_queues:
                             buf.append(logs)
                     except WebSocketConnectionClosedException:
@@ -237,9 +238,9 @@ class ReSTXRayNode:
             time.sleep(2)
 
     @contextmanager
-    def get_logs(self):
+    def get_logs(self) -> Iterator[deque[str]]:
         try:
-            buf = deque(maxlen=100)
+            buf: deque[str] = deque(maxlen=100)
             self._logs_queues.append(buf)
 
             if not self._logs_bg_thread.is_alive():
@@ -262,31 +263,33 @@ class RPyCXRayNode:
         self, address: str, port: int, api_port: int, ssl_key: str, ssl_cert: str, usage_coefficient: float = 1
     ):
 
-        class Service(rpyc.Service):
+        class Service(rpyc.Service):  # type: ignore[misc] # rpyc is untyped (treated as Any)
             def __init__(
-                self, on_start_funcs: list[Callable] | None = None, on_stop_funcs: list[Callable] | None = None
-            ):
+                self,
+                on_start_funcs: list[Callable[..., Any]] | None = None,
+                on_stop_funcs: list[Callable[..., Any]] | None = None,
+            ) -> None:
                 self.on_start_funcs = on_start_funcs if on_start_funcs is not None else []
                 self.on_stop_funcs = on_stop_funcs if on_stop_funcs is not None else []
 
-            def exposed_on_start(self):
+            def exposed_on_start(self) -> None:
                 for func in self.on_start_funcs:
                     threading.Thread(target=func).start()
 
-            def exposed_on_stop(self):
+            def exposed_on_stop(self) -> None:
                 for func in self.on_stop_funcs:
                     threading.Thread(target=func).start()
 
-            def add_startup_func(self, func):
+            def add_startup_func(self, func: Callable[..., Any]) -> None:
                 self.on_start_funcs.append(func)
 
-            def add_shutdown_func(self, func):
+            def add_shutdown_func(self, func: Callable[..., Any]) -> None:
                 self.on_stop_funcs.append(func)
 
-            def on_connect(self, conn):
+            def on_connect(self, conn: Any) -> None:
                 pass
 
-            def on_disconnect(self, conn):
+            def on_disconnect(self, conn: Any) -> None:
                 pass
 
         self.address = address
@@ -302,16 +305,17 @@ class RPyCXRayNode:
         self._certfile = string_to_temp_file(ssl_cert)
 
         self._service = Service()
-        self._api = None
+        self._api: Any = None
+        self.__curr_logs = 0
 
-    def disconnect(self):
+    def disconnect(self) -> None:
         try:
             self.connection.close()
             del self.connection
         except AttributeError:
             pass
 
-    def connect(self):
+    def connect(self) -> None:
         self.disconnect()
 
         tries = 0
@@ -338,7 +342,7 @@ class RPyCXRayNode:
                 raise exc
 
     @property
-    def connected(self):
+    def connected(self) -> bool:
         try:
             self.connection.ping()
             return not self.connection.closed
@@ -347,13 +351,13 @@ class RPyCXRayNode:
             return False
 
     @property
-    def remote(self):
+    def remote(self) -> Any:
         if not self.connected:
             self.connect()
         return self.connection.root
 
     @property
-    def api(self):
+    def api(self) -> Any:
         if not self.connected:
             raise ConnectionError("Node is not connected")
 
@@ -362,10 +366,10 @@ class RPyCXRayNode:
 
         return self._api
 
-    def get_version(self):
+    def get_version(self) -> Any:
         return self.remote.fetch_xray_version()
 
-    def _prepare_config(self, config: XRayConfig):
+    def _prepare_config(self, config: XRayConfig) -> XRayConfig:
         for inbound in config.get("inbounds", []):
             streamSettings = inbound.get("streamSettings") or {}
             tlsSettings = streamSettings.get("tlsSettings") or {}
@@ -383,7 +387,7 @@ class RPyCXRayNode:
 
         return config
 
-    def start(self, config: XRayConfig):
+    def start(self, config: XRayConfig) -> None:
         config = self._prepare_config(config)
         json_config = config.to_json()
         self.remote.start(json_config)
@@ -412,12 +416,12 @@ class RPyCXRayNode:
 
             raise ConnectionError("Failed to connect to node's API")
 
-    def stop(self):
+    def stop(self) -> None:
         self.remote.stop()
         self.started = False
         self._api = None
 
-    def restart(self, config: XRayConfig):
+    def restart(self, config: XRayConfig) -> None:
         self.started = False
         config = self._prepare_config(config)
         json_config = config.to_json()
@@ -425,17 +429,12 @@ class RPyCXRayNode:
         self.started = True
 
     @contextmanager
-    def get_logs(self):
+    def get_logs(self) -> Iterator[deque[str]]:
         if not self.connected:
             raise ConnectionError("Node is not connected")
 
         try:
-            self.__curr_logs  # noqa: B018
-        except AttributeError:
-            self.__curr_logs = 0
-
-        try:
-            buf = deque(maxlen=100)
+            buf: deque[str] = deque(maxlen=100)
 
             if self.__curr_logs <= 0:
                 self.__curr_logs = 1
@@ -460,19 +459,19 @@ class RPyCXRayNode:
             if logs:
                 logs.stop()
 
-    def on_start(self, func: callable):
+    def on_start(self, func: Callable[..., Any]) -> Callable[..., Any]:
         self._service.add_startup_func(func)
         return func
 
-    def on_stop(self, func: callable):
+    def on_stop(self, func: Callable[..., Any]) -> Callable[..., Any]:
         self._service.add_shutdown_func(func)
         return func
 
 
 class XRayNode:
-    def __new__(
-        self, address: str, port: int, api_port: int, ssl_key: str, ssl_cert: str, usage_coefficient: float = 1
-    ):
+    def __new__(  # type: ignore[misc] # factory: returns ReSTXRayNode or RPyCXRayNode, not XRayNode
+        cls, address: str, port: int, api_port: int, ssl_key: str, ssl_cert: str, usage_coefficient: float = 1
+    ) -> ReSTXRayNode | RPyCXRayNode:
 
         # trying to detect what's the server of node
         try:

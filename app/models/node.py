@@ -40,12 +40,13 @@ class NodeCreate(Node):
 
 
 class NodeModify(Node):
-    name: str | None = Field(None)
-    address: str | None = Field(None)
-    port: int | None = Field(None)
-    api_port: int | None = Field(None)
+    # pydantic intentionally widens base fields to Optional for partial updates
+    name: str | None = Field(None)  # type: ignore[assignment]
+    address: str | None = Field(None)  # type: ignore[assignment]
+    port: int | None = Field(None)  # type: ignore[assignment]
+    api_port: int | None = Field(None)  # type: ignore[assignment]
     status: NodeStatus | None = Field(None)
-    usage_coefficient: float | None = Field(None)
+    usage_coefficient: float | None = Field(None)  # type: ignore[assignment]
     model_config = ConfigDict(
         json_schema_extra={
             "example": {

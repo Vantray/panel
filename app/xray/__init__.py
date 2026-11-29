@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from random import randint
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.config import settings
 from app.models.proxy import ProxyHostSecurity
@@ -9,8 +9,9 @@ from app.utils.system import check_port
 from app.xray import operations
 from app.xray.config import XRayConfig
 from app.xray.core import XRayCore
-from app.xray.node import XRayNode
+from app.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from xray_api import XRay as XRayAPI
+from xray_api import exceptions as exc
 
 core = XRayCore(settings.xray_executable_path, settings.xray_assets_path)
 
@@ -25,7 +26,7 @@ finally:
 
 api = XRayAPI(config.api_host, config.api_port)
 
-nodes: dict[int, XRayNode] = {}
+nodes: dict[int, ReSTXRayNode | RPyCXRayNode] = {}
 
 
 if TYPE_CHECKING:
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
 
 
 @DictStorage
-def hosts(storage: dict):
+def hosts(storage: dict[str, Any]) -> None:
     from app.db import GetDB, crud
 
     storage.clear()
@@ -68,6 +69,7 @@ def hosts(storage: dict):
 
 __all__ = [
     "config",
+    "exc",
     "hosts",
     "core",
     "api",

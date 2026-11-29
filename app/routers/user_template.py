@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING, Any
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 
@@ -10,13 +12,16 @@ from app.models.user_template import (
     UserTemplateResponse,
 )
 
-router = APIRouter(tags=["User Template"], prefix="/api")
+if TYPE_CHECKING:
+    from app.db.models import UserTemplate as DBUserTemplate
+
+router: APIRouter = APIRouter(tags=["User Template"], prefix="/api")
 
 
 @router.post("/user_template", response_model=UserTemplateResponse)
 def add_user_template(
     new_user_template: UserTemplateCreate, db: Session = Depends(get_db), admin: Admin = Depends(Admin.check_sudo_admin)
-):
+) -> Any:
     """
     Add a new user template
 
@@ -34,8 +39,8 @@ def add_user_template(
 
 @router.get("/user_template/{template_id}", response_model=UserTemplateResponse)
 def get_user_template_endpoint(
-    dbuser_template: UserTemplateResponse = Depends(get_user_template), admin: Admin = Depends(Admin.get_current)
-):
+    dbuser_template: DBUserTemplate = Depends(get_user_template), admin: Admin = Depends(Admin.get_current)
+) -> Any:
     """Get User Template information with id"""
     return dbuser_template
 
@@ -45,8 +50,8 @@ def modify_user_template(
     modify_user_template: UserTemplateModify,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-    dbuser_template: UserTemplateResponse = Depends(get_user_template),
-):
+    dbuser_template: DBUserTemplate = Depends(get_user_template),
+) -> Any:
     """
     Modify User Template
 
@@ -66,15 +71,18 @@ def modify_user_template(
 def remove_user_template(
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
-    dbuser_template: UserTemplateResponse = Depends(get_user_template),
-):
+    dbuser_template: DBUserTemplate = Depends(get_user_template),
+) -> Any:
     """Remove a User Template by its ID"""
     return crud.remove_user_template(db, dbuser_template)
 
 
 @router.get("/user_template", response_model=list[UserTemplateResponse])
 def get_user_templates(
-    offset: int = None, limit: int = None, db: Session = Depends(get_db), admin: Admin = Depends(Admin.get_current)
-):
+    offset: int | None = None,
+    limit: int | None = None,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.get_current),
+) -> Any:
     """Get a list of User Templates with optional pagination"""
     return crud.get_user_templates(db, offset, limit)
