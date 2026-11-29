@@ -1,7 +1,9 @@
 import { fetch } from "@/api/client";
+import { RELEASES_URL } from "@/constants";
 import { isNetworkError, notifyConnectionError } from "@/lib/toast";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { $fetch } from "ofetch";
 import { z } from "zod";
 
 export const systemInfoSchema = z.object({
@@ -53,6 +55,29 @@ export const useSystemVersion = () => {
     refetchOnWindowFocus: false,
   });
   return query.data?.version ?? null;
+};
+
+export type Release = {
+  tag_name: string;
+  html_url: string;
+};
+
+export const RELEASE_QUERY_KEY = ["latest-release"];
+
+/**
+ * Latest published release on GitHub, for the sidebar update check.
+ * Deliberately uses the bare ofetch client: the authed wrapper would attach
+ * the admin token to an external request. Failures (no releases yet, rate
+ * limit, no network) stay silent — the sidebar just shows the plain version.
+ */
+export const useLatestRelease = () => {
+  return useQuery<Release, Error>({
+    queryKey: RELEASE_QUERY_KEY,
+    queryFn: () => $fetch<Release>(RELEASES_URL),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 };
 
 const INBOUNDS_QUERY_KEY = ["inbounds"];

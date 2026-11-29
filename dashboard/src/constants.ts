@@ -2,6 +2,8 @@ import type { DataLimitResetStrategy, ProxyHostSecurity } from "@/types";
 
 export const REPO_URL = "https://github.com/Vantray/panel";
 
+export const RELEASES_URL = "https://api.github.com/repos/Vantray/panel/releases/latest";
+
 export const XTLSFlows = [
   { title: "none", value: "" },
   { title: "xtls-rprx-vision", value: "xtls-rprx-vision" },

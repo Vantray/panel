@@ -1,10 +1,9 @@
 import { fetch } from "@/api/client";
-import { removeAuthToken, getAuthToken } from "@/api/auth";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getAuthToken, removeAuthToken } from "@/api/auth";
+import { Sidebar } from "@/layout/Sidebar";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
-import { DashboardPage } from "@/pages/dashboard/DashboardPage";
-
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authed")({
   beforeLoad: async () => {
     const token = getAuthToken();
     if (!token) throw redirect({ to: "/login" });
@@ -21,5 +20,11 @@ export const Route = createFileRoute("/")({
       throw redirect({ to: "/offline" });
     }
   },
-  component: DashboardPage,
+  // Shared authed shell: future pages added under this layout get the sidebar.
+  component: () => (
+    <div className="flex min-h-screen">
+      <Sidebar />
+      <Outlet />
+    </div>
+  ),
 });

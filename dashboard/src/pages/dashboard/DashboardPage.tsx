@@ -16,7 +16,7 @@ export const DashboardPage = () => {
   useInbounds();
 
   return (
-    <div className="flex min-h-screen flex-col justify-between px-6 py-4">
+    <div className="flex w-full min-w-0 flex-col justify-between px-6 py-4">
       <div className="w-full">
         <Header />
         <Statistics className="mt-4" />
