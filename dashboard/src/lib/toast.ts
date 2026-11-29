@@ -1,6 +1,6 @@
 import { toast } from "@heroui/react";
 import i18n from "@/lib/i18n";
-import type { UseFormReturn } from "react-hook-form";
+import type { FieldPath, FieldValues, UseFormReturn } from "react-hook-form";
 
 type ApiErrorShape = {
   response?: {
@@ -31,7 +31,10 @@ export const notifyConnectionError = () => {
   });
 };
 
-export const generateErrorMessage = (e: ApiErrorShape | unknown, form?: UseFormReturn<any>) => {
+export const generateErrorMessage = <T extends FieldValues = FieldValues>(
+  e: ApiErrorShape | unknown,
+  form?: UseFormReturn<T>,
+) => {
   if (isNetworkError(e)) {
     notifyConnectionError();
     return;
@@ -44,7 +47,7 @@ export const generateErrorMessage = (e: ApiErrorShape | unknown, form?: UseFormR
   }
   if (detail && typeof detail === "object" && form) {
     Object.keys(detail).forEach((errorKey) =>
-      form.setError(errorKey, { message: detail[errorKey] }),
+      form.setError(errorKey as FieldPath<T>, { message: detail[errorKey] }),
     );
     return;
   }

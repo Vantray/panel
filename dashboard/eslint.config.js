@@ -8,6 +8,42 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import tanstackRouter from "@tanstack/eslint-plugin-router";
 import prettier from "eslint-config-prettier";
 
+const layerBans = {
+  "src/ui/**": ["@/components", "@/layout", "@/pages", "@/routes", "@/api", "@/stores", "@/hooks"],
+  "src/components/**": ["@/pages", "@/routes", "@/api"],
+  "src/layout/**": ["@/pages", "@/routes"],
+  "src/pages/**": ["@/routes"],
+  "src/api/**": ["@/ui", "@/components", "@/layout", "@/pages", "@/routes", "@/stores"],
+  "src/stores/**": ["@/api", "@/ui", "@/components", "@/layout", "@/pages", "@/routes"],
+  "src/hooks/**": ["@/layout", "@/pages", "@/routes", "@/stores"],
+  "src/lib/**": [
+    "@/ui",
+    "@/components",
+    "@/layout",
+    "@/pages",
+    "@/routes",
+    "@/api",
+    "@/stores",
+    "@/hooks",
+  ],
+  "src/routes/**": ["@/ui", "@/components"],
+};
+
+const layerBoundaryRules = Object.entries(layerBans).map(([files, banned]) => ({
+  files: [files],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: banned.map((layer) => ({
+          group: [layer, `${layer}/**`],
+          message: `Layer boundary: ${files} must not import ${layer}`,
+        })),
+      },
+    ],
+  },
+}));
+
 export default tseslint.config(
   {
     ignores: ["dist", "node_modules", "src/routeTree.gen.ts", "public"],
@@ -49,5 +85,6 @@ export default tseslint.config(
     files: ["*.config.{js,ts}", "vite.config.ts"],
     languageOptions: { globals: globals.node },
   },
+  ...layerBoundaryRules,
   prettier,
 );

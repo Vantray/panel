@@ -13,6 +13,7 @@ const convertDateFormat = (lastOnline: string | null): number | null => {
 };
 
 export const OnlineStatus = ({ lastOnline }: OnlineStatusProps) => {
+  // eslint-disable-next-line react-hooks/purity -- "now" must be taken at each render so the label reflects live freshness; hoisting it into state would change behavior
   const currentTimeInSeconds = Math.floor(Date.now() / 1000);
   const unixTime = convertDateFormat(lastOnline);
 

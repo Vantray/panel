@@ -1,16 +1,6 @@
-import {
-  Button,
-  Label,
-  ListBox,
-  Select,
-  SelectIndicator,
-  SelectPopover,
-  SelectTrigger,
-  SelectValue,
-} from "@heroui/react";
+import { Button, Label } from "@heroui/react";
 import { ArrowLongLeftIcon, ArrowLongRightIcon } from "@heroicons/react/24/outline";
-import { useDashboard } from "@/stores/dashboard";
-import { setUsersPerPageLimitSize } from "@/lib/userPreference";
+import { SelectField } from "@/ui/SelectField";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -49,65 +39,47 @@ function generatePageItems(total: number, current: number, width: number) {
   return items;
 }
 
-export const Pagination: FC = () => {
-  const {
-    filters,
-    onFilterChange,
-    users: { total },
-  } = useDashboard();
-  const { limit: perPage, offset } = filters;
+export type PaginationProps = {
+  page: number;
+  pageCount: number;
+  onPageChange: (page: number) => void;
+  perPage?: number;
+  perPageOptions?: number[];
+  onPerPageChange?: (perPage: number) => void;
+};
 
-  const page = (offset || 0) / (perPage || 1);
-  const noPages = Math.ceil(total / (perPage || 1));
-  const pages = generatePageItems(noPages, page, 7);
-
-  const changePage = (page: number) => {
-    onFilterChange({
-      offset: page * (perPage as number),
-    });
-  };
-
-  const handlePageSizeChange = (value: unknown) => {
-    const limit = parseInt(String(value));
-    onFilterChange({ limit });
-    setUsersPerPageLimitSize(String(limit));
-  };
-
+export const Pagination: FC<PaginationProps> = ({
+  page,
+  pageCount,
+  onPageChange,
+  perPage,
+  perPageOptions,
+  onPerPageChange,
+}) => {
   const { t } = useTranslation();
+  const pages = generatePageItems(pageCount, page, 7);
 
   return (
     <div className="mt-4 flex flex-col justify-between gap-4 md:flex-row">
-      <div className="order-2 flex items-center gap-2 md:order-1">
-        <Select
-          className="min-w-18"
-          aria-label="page size"
-          value={String(perPage)}
-          onChange={(value) => handlePageSizeChange(value)}
-        >
-          <SelectTrigger>
-            <SelectValue />
-            <SelectIndicator />
-          </SelectTrigger>
-          <SelectPopover>
-            <ListBox>
-              {["10", "20", "30"].map((size) => (
-                <ListBox.Item key={size} id={size} textValue={size}>
-                  {size}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              ))}
-            </ListBox>
-          </SelectPopover>
-        </Select>
-        <Label className="whitespace-nowrap text-sm font-normal">{t("itemsPerPage")}</Label>
-      </div>
+      {perPage !== undefined && perPageOptions !== undefined && onPerPageChange !== undefined && (
+        <div className="order-2 flex items-center gap-2 md:order-1">
+          <SelectField
+            className="min-w-18"
+            ariaLabel="page size"
+            value={String(perPage)}
+            onChange={(value) => onPerPageChange(parseInt(value))}
+            options={perPageOptions.map((size) => ({ value: String(size), label: String(size) }))}
+          />
+          <Label className="whitespace-nowrap text-sm font-normal">{t("itemsPerPage")}</Label>
+        </div>
+      )}
 
       <div className="order-1 flex flex-wrap items-center gap-1 md:order-2">
         <Button
           size="sm"
           variant="outline"
-          onPress={() => changePage(page - 1)}
-          isDisabled={page === 0 || noPages === 0}
+          onPress={() => onPageChange(page - 1)}
+          isDisabled={page === 0 || pageCount === 0}
         >
           <ArrowLongLeftIcon className="size-4" />
           {t("previous")}
@@ -125,7 +97,7 @@ export const Pagination: FC = () => {
               size="sm"
               variant={pageIndex === page ? "primary" : "outline"}
               className={cn(pageIndex === page && "font-semibold")}
-              onPress={() => changePage(pageIndex)}
+              onPress={() => onPageChange(pageIndex)}
             >
               {pageIndex + 1}
             </Button>
@@ -134,8 +106,8 @@ export const Pagination: FC = () => {
         <Button
           size="sm"
           variant="outline"
-          onPress={() => changePage(page + 1)}
-          isDisabled={page + 1 === noPages || noPages === 0}
+          onPress={() => onPageChange(page + 1)}
+          isDisabled={page + 1 === pageCount || pageCount === 0}
         >
           {t("next")}
           <ArrowLongRightIcon className="size-4" />

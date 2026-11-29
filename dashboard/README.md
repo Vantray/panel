@@ -37,8 +37,9 @@ SPA fallback, hashed assets under `statics/`).
 ## Checks
 
 ```bash
-pnpm lint        # oxlint
-pnpm fmt:check   # oxfmt
+pnpm typecheck   # tsc -b --noEmit
+pnpm lint        # eslint (incl. layer-boundary rules)
+pnpm build       # tsc -b && vite build
 ```
 
 ## Contribution

@@ -2,7 +2,7 @@ import { Button, Calendar, Popover, RangeCalendar, Tab, Tabs } from "@heroui/rea
 import { CalendarIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import type { FilterUsageType } from "@/types";
 import dayjs, { type ManipulateType } from "@/lib/dayjs";
-import { useState, type FC } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getLocalTimeZone, today, type CalendarDate } from "@internationalized/date";
 
@@ -25,7 +25,7 @@ const customFilterOptions: { title: string; options: string[] }[] = [
   { title: "months", options: ["1m", "2m", "3m", "6m", "8m"] },
 ];
 
-export const buildUsageQuery = (value: string): FilterUsageType => {
+const buildUsageQuery = (value: string): FilterUsageType => {
   const num = Number(value.slice(0, value.length - 1));
   const unit = filterOptionTypes[
     value[value.length - 1] as keyof typeof filterOptionTypes
@@ -40,9 +40,7 @@ export type UsageFilterProps = {
   defaultValue: string;
 };
 
-type UsageFilterComponent = FC<UsageFilterProps>;
-
-export const UsageFilter: UsageFilterComponent = ({ onChange, defaultValue }) => {
+export const UsageFilter = ({ onChange, defaultValue }: UsageFilterProps) => {
   const { t } = useTranslation();
 
   const [selectedValue, setSelectedValue] = useState(defaultValue);

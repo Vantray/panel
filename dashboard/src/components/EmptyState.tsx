@@ -1,9 +1,10 @@
 import { Button } from "@heroui/react";
-import { useTranslation } from "react-i18next";
 
-type EmptyStateProps = {
-  isFiltered: boolean;
-  onCreateUser: () => void;
+export type EmptyStateProps = {
+  /** Resolved i18n message shown under the illustration. */
+  message: string;
+  /** Optional call-to-action button under the message. */
+  action?: { label: string; onPress: () => void };
 };
 
 /**
@@ -128,17 +129,14 @@ const Illustration = () => (
   </svg>
 );
 
-export const EmptyState = ({ isFiltered, onCreateUser }: EmptyStateProps) => {
-  const { t } = useTranslation();
+export const EmptyState = ({ message, action }: EmptyStateProps) => {
   return (
     <div className="flex w-full flex-col items-center gap-4 px-5 py-8">
       <Illustration />
-      <p className="font-medium text-muted">
-        {isFiltered ? t("usersTable.noUserMatched") : t("usersTable.noUser")}
-      </p>
-      {!isFiltered && (
-        <Button size="sm" onPress={onCreateUser}>
-          {t("createUser")}
+      <p className="font-medium text-muted">{message}</p>
+      {action && (
+        <Button size="sm" onPress={action.onPress}>
+          {action.label}
         </Button>
       )}
     </div>
