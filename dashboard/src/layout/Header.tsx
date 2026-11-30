@@ -97,7 +97,11 @@ export const Header: FC = () => {
             aria-label="switch theme"
             onPress={toggleColorMode}
           >
-            {colorMode === "light" ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />}
+            {colorMode === "light" ? (
+              <MoonIcon className="size-4" />
+            ) : (
+              <SunIcon className="size-4" />
+            )}
           </Button>
         </div>
 

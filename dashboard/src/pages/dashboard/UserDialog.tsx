@@ -372,12 +372,7 @@ export const UserDialog: FC = () => {
           <>
             <Tooltip>
               <TooltipTrigger aria-label={t("delete")}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="danger-soft"
-                  onPress={handleDelete}
-                >
+                <Button isIconOnly size="sm" variant="danger-soft" onPress={handleDelete}>
                   <TrashIcon className="size-4" />
                 </Button>
               </TooltipTrigger>
