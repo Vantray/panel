@@ -7,17 +7,12 @@ from datetime import datetime as dt
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from app import xray
+from app.subscription.clash import ClashConfiguration, ClashMetaConfiguration
+from app.subscription.outline import OutlineConfiguration
+from app.subscription.singbox import SingBoxConfiguration
+from app.subscription.v2ray import V2rayJsonConfig, V2rayShareLink
 from app.utils.helpers import utcnow
 from app.utils.system import get_public_ip, get_public_ipv6, readable_size
-
-from . import (
-    ClashConfiguration,
-    ClashMetaConfiguration,
-    OutlineConfiguration,
-    SingBoxConfiguration,
-    V2rayJsonConfig,
-    V2rayShareLink,
-)
 
 if TYPE_CHECKING:
     from app.models.user import UserResponse

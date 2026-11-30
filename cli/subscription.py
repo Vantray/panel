@@ -7,8 +7,7 @@ from rich.console import Console
 from app.db import GetDB
 from app.models.user import UserResponse
 from app.subscription.share import generate_subscription
-
-from . import utils
+from cli import utils
 
 app = typer.Typer(no_args_is_help=True)
 console = Console()

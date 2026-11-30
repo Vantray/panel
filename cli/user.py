@@ -5,8 +5,7 @@ from app.db import GetDB, crud
 from app.db.models import User
 from app.models.user import UserStatus
 from app.utils.system import readable_size
-
-from . import utils
+from cli import utils
 
 app = typer.Typer(no_args_is_help=True)
 

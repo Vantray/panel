@@ -3,9 +3,8 @@ from typing import Any
 import jinja2
 
 from app.config import settings
+from app.templates.filters import CUSTOM_FILTERS
 from app.utils.helpers import utcnow
-
-from .filters import CUSTOM_FILTERS
 
 template_directories = ["app/templates"]
 if settings.custom_templates_directory:

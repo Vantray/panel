@@ -4,7 +4,7 @@ from types import TracebackType
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from .base import SessionLocal, engine  # noqa
+from app.db.base import SessionLocal, engine  # noqa
 
 
 class GetDB:  # Context Manager
@@ -31,7 +31,7 @@ def get_db() -> Generator[Session]:  # Dependency
         yield db
 
 
-from .crud import (  # noqa: E402
+from app.db.crud import (  # noqa: E402
     create_admin,
     create_notification_reminder,
     create_user,
@@ -60,7 +60,7 @@ from .crud import (  # noqa: E402
     update_user_status,
     update_user_sub,
 )
-from .models import JWT, System, User  # noqa
+from app.db.models import JWT, System, User  # noqa
 
 __all__ = [
     "get_or_create_inbound",

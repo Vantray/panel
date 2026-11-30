@@ -10,8 +10,7 @@ from app.db import GetDB, crud
 from app.db.models import Admin, User
 from app.models.admin import AdminCreate, AdminPartialModify
 from app.utils.system import readable_size
-
-from . import utils
+from cli import utils
 
 app = typer.Typer(no_args_is_help=True)
 

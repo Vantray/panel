@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (
+from app.routers import (
     admin,
     core,
     home,

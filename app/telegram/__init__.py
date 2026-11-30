@@ -34,7 +34,7 @@ def start_bot() -> None:
         thread.start()
 
 
-from .handlers.report import (  # noqa
+from app.telegram.handlers.report import (  # noqa
     report,
     report_new_user,
     report_user_modification,
