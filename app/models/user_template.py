@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app import xray
+from app.integrations import xray
 from app.models.proxy import ProxyTypes
 
 

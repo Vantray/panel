@@ -7,13 +7,13 @@ import json5
 from fastapi import APIRouter, Depends, HTTPException, WebSocket
 from starlette.websockets import WebSocketDisconnect
 
-from app import xray
 from app.config import settings
 from app.db import Session, get_db
+from app.integrations import xray
+from app.integrations.xray import XRayConfig
 from app.models.admin import Admin
 from app.models.core import CoreStats
 from app.utils import responses
-from app.xray import XRayConfig
 
 router: APIRouter = APIRouter(tags=["Core"], prefix="/api", responses={401: responses._401})
 

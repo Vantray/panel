@@ -63,7 +63,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-from app import dashboard, jobs, routers, telegram  # noqa
+from app import dashboard, jobs, routers  # noqa
+from app.integrations import telegram  # noqa
 from app.routers import api_router  # noqa
 
 app.include_router(api_router)

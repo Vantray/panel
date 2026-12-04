@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from app import logger, scheduler, xray
+from app import logger, scheduler
 from app.config import settings
 from app.db import (
     GetDB,
@@ -13,6 +13,7 @@ from app.db import (
     start_user_expire,
     update_user_status,
 )
+from app.integrations import xray
 from app.models.admin import Admin
 from app.models.user import ReminderType, UserResponse, UserStatus
 from app.utils import report

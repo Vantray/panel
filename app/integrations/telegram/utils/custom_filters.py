@@ -5,7 +5,7 @@ from telebot import types
 from telebot.custom_filters import AdvancedCustomFilter
 
 from app.config import settings
-from app.telegram import bot
+from app.integrations.telegram import bot
 
 
 class IsAdminFilter(AdvancedCustomFilter):

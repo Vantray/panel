@@ -26,7 +26,7 @@ def start_bot() -> None:
             assert spec and spec.loader  # file-based specs always have both
             spec.loader.exec_module(module_from_spec(spec))
 
-        from app.telegram import utils  # setup custom handlers
+        from app.integrations.telegram import utils  # setup custom handlers
 
         utils.setup()
 
@@ -34,7 +34,7 @@ def start_bot() -> None:
         thread.start()
 
 
-from app.telegram.handlers.report import (  # noqa
+from app.integrations.telegram.handlers.report import (  # noqa
     report,
     report_new_user,
     report_user_modification,

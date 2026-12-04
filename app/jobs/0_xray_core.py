@@ -2,11 +2,12 @@ import contextlib
 import time
 import traceback
 
-from app import logger, on_shutdown, on_startup, scheduler, xray
+from app import logger, on_shutdown, on_startup, scheduler
 from app.config import settings
 from app.db import GetDB, crud
+from app.integrations import xray
+from app.integrations.xray.config import XRayConfig
 from app.models.node import NodeStatus
-from app.xray.config import XRayConfig
 from xray_api import exceptions as xray_exc
 
 

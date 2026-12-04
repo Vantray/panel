@@ -1,8 +1,8 @@
 import contextlib
 
-from app import discord, telegram
 from app.config import settings
 from app.db import Session, create_notification_reminder
+from app.integrations import discord, telegram
 from app.models.admin import Admin
 from app.models.user import ReminderType, UserResponse, UserStatus
 from app.utils.helpers import utcfromtimestamp

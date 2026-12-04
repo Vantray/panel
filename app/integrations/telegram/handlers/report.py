@@ -6,10 +6,10 @@ from telebot.formatting import escape_html
 
 from app import logger
 from app.config import settings
+from app.integrations.telegram import bot
+from app.integrations.telegram.utils.keyboard import BotKeyboard
 from app.models.admin import Admin
 from app.models.user import UserDataLimitResetStrategy, UserResponse
-from app.telegram import bot
-from app.telegram.utils.keyboard import BotKeyboard
 from app.utils.system import readable_size
 
 if TYPE_CHECKING:

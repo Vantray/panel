@@ -13,7 +13,6 @@ from app.config import settings
 from app.db import GetDB
 from app.db import models as db_models
 from app.models.proxy import ProxyTypes
-from app.models.user import UserStatus
 from app.utils.crypto import get_cert_SANs
 
 
@@ -206,7 +205,7 @@ class XRayConfig(dict[str, Any]):
                             raise ValueError(f"You need to provide privateKey in realitySettings of {inbound['tag']}")
 
                         try:
-                            from app.xray import core
+                            from app.integrations.xray import core
 
                             x25519 = core.get_x25519(pvk)
                             config["pbk"] = x25519["public_key"]
@@ -345,6 +344,8 @@ class XRayConfig(dict[str, Any]):
         return deepcopy(self)
 
     def include_db_users(self) -> XRayConfig:
+        from app.models.user import UserStatus
+
         config = self.copy()
 
         with GetDB() as db:

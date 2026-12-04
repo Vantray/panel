@@ -9,10 +9,11 @@ from sqlalchemy import Engine, and_, bindparam, insert, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.dml import Insert, Update
 
-from app import scheduler, xray
+from app import scheduler
 from app.config import settings
 from app.db import GetDB
 from app.db.models import Admin, NodeUsage, NodeUserUsage, System, User
+from app.integrations import xray
 from app.utils.helpers import utcnow
 from xray_api import XRay as XRayAPI
 from xray_api import exceptions as xray_exc

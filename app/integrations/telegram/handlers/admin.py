@@ -16,9 +16,19 @@ from telebot import types
 from telebot.apihelper import ApiTelegramException
 from telebot.util import extract_arguments, user_link
 
-from app import xray
 from app.config import settings
 from app.db import GetDB, crud
+from app.integrations import xray
+from app.integrations.telegram import bot
+from app.integrations.telegram.utils.custom_filters import cb_query_equals, cb_query_startswith
+from app.integrations.telegram.utils.keyboard import BotKeyboard
+from app.integrations.telegram.utils.shared import (
+    get_number_at_end,
+    get_template_info_text,
+    get_user_info_text,
+    statuses,
+    time_to_string,
+)
 from app.models.proxy import ProxySettings, ProxyTypes
 from app.models.user import (
     UserCreate,
@@ -28,16 +38,6 @@ from app.models.user import (
     UserStatusModify,
 )
 from app.models.user_template import UserTemplateResponse
-from app.telegram import bot
-from app.telegram.utils.custom_filters import cb_query_equals, cb_query_startswith
-from app.telegram.utils.keyboard import BotKeyboard
-from app.telegram.utils.shared import (
-    get_number_at_end,
-    get_template_info_text,
-    get_user_info_text,
-    statuses,
-    time_to_string,
-)
 from app.utils.store import MemoryStorage
 from app.utils.system import cpu_usage, memory_usage, readable_size, realtime_bandwidth
 

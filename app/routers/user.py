@@ -4,9 +4,10 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 
-from app import logger, xray
+from app import logger
 from app.db import Session, crud, get_db
 from app.dependencies import get_expired_users_list, get_validated_user, validate_dates
+from app.integrations import xray
 from app.models.admin import Admin
 from app.models.user import (
     UserCreate,

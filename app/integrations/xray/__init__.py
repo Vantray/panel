@@ -3,13 +3,13 @@ from random import randint
 from typing import TYPE_CHECKING, Any
 
 from app.config import settings
+from app.integrations.xray import operations
+from app.integrations.xray.config import XRayConfig
+from app.integrations.xray.core import XRayCore
+from app.integrations.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from app.models.proxy import ProxyHostSecurity
 from app.utils.store import DictStorage
 from app.utils.system import check_port
-from app.xray import operations
-from app.xray.config import XRayConfig
-from app.xray.core import XRayCore
-from app.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from xray_api import XRay as XRayAPI
 from xray_api import exceptions as exc
 

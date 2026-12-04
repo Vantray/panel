@@ -5,8 +5,8 @@ from telebot.custom_filters import ChatFilter
 from telebot.util import extract_arguments
 
 from app.db import GetDB, crud
+from app.integrations.telegram import bot
 from app.models.user import UserResponse
-from app.telegram import bot
 from app.utils.system import readable_size
 
 bot.add_custom_filter(ChatFilter())

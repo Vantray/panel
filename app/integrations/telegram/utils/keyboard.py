@@ -5,7 +5,7 @@ from typing import Any, Literal, cast
 
 from telebot import types  # noqa
 
-from app import xray
+from app.integrations import xray
 from app.utils.system import readable_size
 
 

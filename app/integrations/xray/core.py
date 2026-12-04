@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from app import logger
 from app.config import settings
-from app.xray.config import XRayConfig
+from app.integrations.xray.config import XRayConfig
 
 
 class XRayCore:

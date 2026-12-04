@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from datetime import datetime as dt
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-from app import xray
+from app.integrations import xray
 from app.subscription.clash import ClashConfiguration, ClashMetaConfiguration
 from app.subscription.outline import OutlineConfiguration
 from app.subscription.singbox import SingBoxConfiguration

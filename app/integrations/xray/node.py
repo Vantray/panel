@@ -20,7 +20,7 @@ from websocket import (
     create_connection,
 )
 
-from app.xray.config import XRayConfig
+from app.integrations.xray.config import XRayConfig
 from xray_api import XRay as XRayAPI
 
 

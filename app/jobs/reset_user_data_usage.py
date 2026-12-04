@@ -1,5 +1,6 @@
-from app import logger, scheduler, xray
+from app import logger, scheduler
 from app.db import GetDB, crud, get_users
+from app.integrations import xray
 from app.models.user import UserDataLimitResetStrategy, UserStatus
 from app.utils.helpers import utcnow
 

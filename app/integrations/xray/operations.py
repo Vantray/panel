@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import logger, xray
+from app import logger
 from app.db import GetDB, crud
+from app.integrations import xray
+from app.integrations.xray.config import XRayConfig
+from app.integrations.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from app.models.node import NodeStatus
-from app.models.user import UserResponse
 from app.utils.concurrency import threaded_function
-from app.xray.config import XRayConfig
-from app.xray.node import ReSTXRayNode, RPyCXRayNode, XRayNode
 from xray_api import XRay as XRayAPI
 from xray_api.types.account import Account, XTLSFlows
 
@@ -49,6 +49,8 @@ def _alter_inbound_user(api: XRayAPI, inbound_tag: str, account: Account) -> Non
 
 
 def add_user(dbuser: DBUser) -> None:
+    from app.models.user import UserResponse  # lazy import: circular dependency with app.models.user
+
     user = UserResponse.model_validate(dbuser)
     email = f"{dbuser.id}.{dbuser.username}"
 
@@ -85,6 +87,8 @@ def remove_user(dbuser: DBUser) -> None:
 
 
 def update_user(dbuser: DBUser) -> None:
+    from app.models.user import UserResponse
+
     user = UserResponse.model_validate(dbuser)
     email = f"{dbuser.id}.{dbuser.username}"
 

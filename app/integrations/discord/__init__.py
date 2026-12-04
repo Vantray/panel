@@ -1,6 +1,6 @@
 handler_names = ["report"]
 
-from app.discord.handlers.report import (  # noqa
+from app.integrations.discord.handlers.report import (  # noqa
     send_webhook,
     report_new_user,
     report_user_modification,

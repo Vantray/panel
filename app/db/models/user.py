@@ -5,9 +5,9 @@ from sqlalchemy import BigInteger, ColumnElement, DateTime, Enum, ForeignKey, In
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app import xray
 from app.db.models.base import Base
 from app.db.models.user_usage_reset_logs import UserUsageResetLogs
+from app.integrations import xray
 from app.models.proxy import ProxyTypes
 from app.models.user import UserDataLimitResetStrategy, UserStatus
 from app.utils.helpers import utcnow
