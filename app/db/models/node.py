@@ -5,6 +5,7 @@ from sqlalchemy import BigInteger, DateTime, Enum, Float, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 from app.models.node import NodeStatus
 from app.utils.helpers import utcnow
 
@@ -13,10 +14,9 @@ if TYPE_CHECKING:
     from app.db.models.node_user_usage import NodeUserUsage
 
 
-class Node(Base):
+class Node(Base, IDMixin):
     __tablename__ = "nodes"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(256, collation="NOCASE"), unique=True, nullable=True)
     address: Mapped[str] = mapped_column(String(256), unique=False, nullable=False)
     port: Mapped[int] = mapped_column(Integer, unique=False, nullable=False)

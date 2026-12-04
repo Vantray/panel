@@ -4,15 +4,15 @@ from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 
 if TYPE_CHECKING:
     from app.db.models.user import User
 
 
-class NextPlan(Base):
+class NextPlan(Base, IDMixin):
     __tablename__ = "next_plans"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
     data_limit: Mapped[int] = mapped_column(BigInteger, nullable=False)
     expire: Mapped[int | None] = mapped_column(Integer, nullable=True)

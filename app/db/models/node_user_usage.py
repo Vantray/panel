@@ -5,17 +5,17 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, UniqueConstrai
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 
 if TYPE_CHECKING:
     from app.db.models.node import Node
     from app.db.models.user import User
 
 
-class NodeUserUsage(Base):
+class NodeUserUsage(Base, IDMixin):
     __tablename__ = "node_user_usages"
     __table_args__ = (UniqueConstraint("created_at", "user_id", "node_id"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, unique=False, nullable=False)  # one hour per record
     user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"))
     node_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("nodes.id"))

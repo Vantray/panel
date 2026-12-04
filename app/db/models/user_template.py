@@ -1,9 +1,10 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Column, ForeignKey, Integer, String, Table
+from sqlalchemy import BigInteger, Column, ForeignKey, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 
 if TYPE_CHECKING:
     from app.db.models.proxy_inbound import ProxyInbound
@@ -16,10 +17,9 @@ template_inbounds_association = Table(
 )
 
 
-class UserTemplate(Base):
+class UserTemplate(Base, IDMixin):
     __tablename__ = "user_templates"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     data_limit: Mapped[int] = mapped_column(BigInteger, default=0, nullable=True)
     expire_duration: Mapped[int] = mapped_column(BigInteger, default=0, nullable=True)  # in seconds

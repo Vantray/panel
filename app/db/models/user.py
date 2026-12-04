@@ -6,6 +6,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 from app.db.models.user_usage_reset_logs import UserUsageResetLogs
 from app.integrations import xray
 from app.models.proxy import ProxyTypes
@@ -20,10 +21,9 @@ if TYPE_CHECKING:
     from app.db.models.proxy import Proxy
 
 
-class User(Base):
+class User(Base, IDMixin):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(34, collation="NOCASE"), unique=True, index=True, nullable=True)
     status: Mapped[UserStatus] = mapped_column(Enum(UserStatus), nullable=False, default=UserStatus.active)
     used_traffic: Mapped[int] = mapped_column(BigInteger, default=0, nullable=True)

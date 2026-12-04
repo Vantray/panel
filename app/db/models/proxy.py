@@ -4,6 +4,7 @@ from sqlalchemy import JSON, Column, Enum, ForeignKey, Integer, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.models.base import Base
+from app.db.models.generics import IDMixin
 from app.models.proxy import ProxyTypes
 
 if TYPE_CHECKING:
@@ -19,10 +20,9 @@ excluded_inbounds_association = Table(
 )
 
 
-class Proxy(Base):
+class Proxy(Base, IDMixin):
     __tablename__ = "proxies"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"))
     type: Mapped[ProxyTypes] = mapped_column(Enum(ProxyTypes), nullable=False)
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
